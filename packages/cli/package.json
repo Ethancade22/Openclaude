@@ -1,0 +1,25 @@
+{
+  "name": "@openclaude/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "openclaude": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openclaude/shared": "workspace:*",
+    "@openclaude/core": "workspace:*",
+    "@openclaude/memory": "workspace:*",
+    "@openclaude/pipeline": "workspace:*",
+    "@openclaude/storage": "workspace:*",
+    "ink": "^5.0.0",
+    "react": "^18.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0"
+  }
+}

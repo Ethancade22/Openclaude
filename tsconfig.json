@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "references": [
+    { "path": "./shared" },
+    { "path": "./packages/storage" },
+    { "path": "./packages/core" },
+    { "path": "./packages/memory" },
+    { "path": "./packages/mcp-bus" },
+    { "path": "./packages/pipeline" },
+    { "path": "./packages/cli" },
+    { "path": "./plugins/push-notifier" }
+  ],
+  "include": [],
+  "exclude": ["node_modules", "dist"]
+}

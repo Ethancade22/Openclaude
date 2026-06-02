@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": ["server.ts", "scheduler.ts", "routes/**/*.ts"],
+  "references": [
+    { "path": "../../shared" },
+    { "path": "../core" },
+    { "path": "../memory" },
+    { "path": "../mcp-bus" },
+    { "path": "../pipeline" },
+    { "path": "../storage" }
+  ]
+}

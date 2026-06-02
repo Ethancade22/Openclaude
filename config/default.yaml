@@ -1,0 +1,89 @@
+# OpenClaude default configuration
+llm:
+  endpoint: "https://api.deepseek.com/v1"
+  model: "deepseek-chat"
+  api_key_env: "DEEPSEEK_API_KEY"
+  max_tokens: 4096
+  temperature: 0.7
+
+agent:
+  max_tool_rounds: 10
+  system_prompt_template: |
+    你是 OpenClaude，一个个人内容聚合助手。
+    你帮助用户发现、整理和理解内容。
+
+sources:
+  aihot:
+    enabled: true
+    base_url: "https://aihot.virxact.com"
+    mode: "selected"    # selected | all
+    take: 50
+    # category: null    # null = 全部类别
+
+memory:
+  generative:
+    enable_llm: true
+    llm_endpoint: "https://api.deepseek.com/v1"
+    llm_model: "deepseek-chat"
+    llm_api_key_env: "DEEPSEEK_API_KEY"
+    max_insights: 20
+
+pipeline:
+  dedup:
+    url_exact_match: true
+    simhash_threshold: 0.9
+    embedding_threshold: 0.85
+  summary:
+    max_length: 200
+    style: "concise"
+  recommendation:
+    max_per_run: 20
+    min_score: 0.3
+    default_reason_style: "personal"
+    algorithm:
+      mode: "adjust"                  # adjust | define | off
+      freshness_window_hours: 72
+      stale_score_threshold: 0.62
+      max_stale_per_run: 5
+      focus_keywords: []
+      exclude_keywords: []
+  schedule:
+    interval_ms: 43200000
+    daily_max_push: 50
+
+plugins:
+  - name: "rss-source"
+    command: "python"
+    args: ["plugins/rss-source"]
+    enabled: true
+    config:
+      feeds:
+        - name: "Hacker News"
+          url: "https://hnrss.org/newest"
+        - name: "AI News"
+          url: "https://news.ycombinator.com/rss"
+        - name: "阮一峰周刊"
+          url: "https://www.ruanyifeng.com/blog/atom.xml"
+  - name: "web-scraper"
+    command: "python"
+    args: ["plugins/web-scraper"]
+    enabled: true
+  - name: "summarizer"
+    command: "python"
+    args: ["plugins/summarizer"]
+    enabled: true
+  - name: "deduplicator"
+    command: "python"
+    args: ["plugins/deduplicator"]
+    enabled: true
+  - name: "push-notifier"
+    command: "node"
+    args: ["plugins/push-notifier/dist/index.js"]
+    enabled: true
+
+storage:
+  path: "./data/openclaude.db"
+
+tui:
+  theme: "dark"
+  page_size: 10
