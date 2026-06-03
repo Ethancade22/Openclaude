@@ -1,4 +1,4 @@
-
+```text
    ____                    _____ _             ____
   / __ \__  ______  __   / ___/(_)___  ____ _/ __ \
  / / / / / / / __ \/ /   \__ \/ / __ \/ __ `/ / / /
@@ -35,12 +35,15 @@ pnpm build
 
 # 3. 运行测试
 pnpm test
+
+# 4. 启动 Web 控制台
+pnpm --filter @openclaude/web dev
 ```
 
 **环境变量：**
 
 ```bash
-export DEEPSEEK_API_KEY="your-api-key-here"
+export ZHIPUAI_API_KEY="your-api-key-here"
 ```
 
 ---
@@ -72,25 +75,22 @@ curl -X POST http://localhost:3000/api/pipeline/run \
 
 详细架构文档请参考 [docs/architecture.md](docs/architecture.md)，三层记忆深度设计请参考 [docs/memory-system.md](docs/memory-system.md)，PPT/技术报告之后的功能差异见 [docs/work-progress.md](docs/work-progress.md)。
 
-```
-                    Ink TUI (React for CLI)
-                 ┌─────────────────────────────┐
-                 │  Today Feed │ Memory │ Control │
-                 └──────┬──────────┬────────┬───┘
-                        │          │        │
-            ┌───────────┼──────────┼────────┘
-            │           │          │
-        Agent Core   Pipeline   Memory Manager
-        (LLM + Tools) (7阶段)    (三层记忆)
-            │           │          │
-            └─────┬─────┴────┬─────┘
-                  │          │
-              MCP Bus    SQLite
-           (stdio 管道)  (本地存储)
-                  │
-        ┌─────────┼─────────┐
-     rss-source  summarizer  push-notifier
-     web-scraper deduplicator
+```mermaid
+graph TB
+    WebClient["Web Client<br/>React + Vite"] --> WebAPI["Hono API<br/>packages/web/server"]
+    CLI["CLI/TUI<br/>secondary interface"] --> Pipeline
+    CLI --> Memory
+
+    WebAPI --> Pipeline["Pipeline<br/>processing + AIHOT adapter"]
+    WebAPI --> Memory["Memory Manager<br/>episodic + semantic + generative"]
+    WebAPI --> MCP["MCP Bus<br/>stdio lifecycle"]
+    WebAPI --> Storage["SQLite Storage"]
+
+    Pipeline --> Memory
+    Pipeline --> Storage
+    Memory --> Storage
+    MCP --> Plugins["MCP Plugins<br/>rss/scraper/summarizer/dedup/push"]
+    Pipeline --> Sources["External Sources<br/>AIHOT / RSS / mock"]
 ```
 
 ---
@@ -100,9 +100,10 @@ curl -X POST http://localhost:3000/api/pipeline/run \
 | 技术 | 用途 |
 |------|------|
 | **TypeScript strict, ESM** | 框架核心 (Node.js 18+) |
+| **React + Vite + Hono** | Web 主入口与 REST API |
 | **Python 3.11+** | MCP Server 插件 |
 | **SQLite + better-sqlite3** | 本地存储 |
-| **Ink (React for CLI)** | TUI 界面 |
+| **Ink (React for CLI)** | 次级 TUI / 演示入口 |
 | **MCP stdio** | 插件通信 |
 | **pnpm workspace** | Monorepo 管理 |
 | **DeepSeek API** | LLM 推理 |
@@ -115,20 +116,24 @@ curl -X POST http://localhost:3000/api/pipeline/run \
 ```
 openclaude/
 ├── packages/
-│   ├── core/              # Agent Loop + Tool Router + Session
+│   ├── web/               # Web 主入口
+│   │   ├── src/           # React 前端
+│   │   └── server/        # Hono API + routes + scheduler
+│   ├── core/              # Agent Loop + Tool Router + Session + Config
 │   ├── memory/            # 三层记忆系统 (核心创新)
 │   │   └── src/
 │   │       ├── manager.ts         # MemoryManager 统一 API
 │   │       ├── episodic.ts        # Layer 1: 情节记忆
 │   │       ├── semantic.ts        # Layer 2: 语义记忆
 │   │       └── generative.ts      # Layer 3: 生成式记忆
-│   ├── pipeline/          # 内容处理流水线编排
+│   ├── pipeline/          # 内容处理流水线 + source adapters
+│   │   └── src/sources/   # AIHOT client/mapper 等数据源适配器
 │   ├── mcp-bus/           # MCP 客户端管理
-│   ├── cli/               # Ink TUI 入口
+│   ├── cli/               # Ink TUI 次级入口
 │   └── storage/           # SQLite 存储层
 ├── shared/types/          # 共享 TypeScript 类型定义
 ├── plugins/               # MCP Server 插件 (Python/TS)
-│   ├── rss-source/        # RSS + AIHOT 数据源
+│   ├── rss-source/        # RSS 数据源
 │   ├── web-scraper/       # 网页抓取
 │   ├── summarizer/        # 内容摘要
 │   ├── deduplicator/      # 三级去重
@@ -152,9 +157,9 @@ openclaude/
 ```yaml
 # LLM 配置
 llm:
-  endpoint: "https://api.deepseek.com/v1"
-  model: "deepseek-chat"
-  api_key_env: "DEEPSEEK_API_KEY"
+  endpoint: "https://open.bigmodel.cn/api/paas/v4"
+  model: "glm-5"
+  api_key_env: "ZHIPUAI_API_KEY"
 
 # 数据源
 sources:

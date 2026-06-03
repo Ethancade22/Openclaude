@@ -29,30 +29,7 @@ export type {
   ChatCompletionOptions,
 } from './llm.js';
 
-export { AIHOTClient } from './aihot-client.js';
-export type {
-  AIHOTChannel,
-  AIHOTClientConfig,
-  AIHOTItem,
-  AIHOTCategory,
-  AIHOTItemsResponse,
-  AIHOTItemsPageParams,
-  AIHOTPaginatedItemsParams,
-  AIHOTPaginatedItemsResponse,
-  AIHOTDailyResponse,
-  AIHOTDailySection,
-  AIHOTDailiesResponse,
-} from './aihot-client.js';
-export {
-  discoverChannelsFromItems,
-  getAIHOTSourceId,
-  inferAIHOTSourceType,
-  normalizeAIHOTSourceName,
-} from './aihot-client.js';
-
-export { mapAIHOTItem, mapAIHOTItems } from './aihot-mapper.js';
-
-export { loadConfig } from './config.js';
+export { loadConfig, resolveStoragePath } from './config.js';
 export type {
   AppConfig,
   LLMConfig as AppConfigLLM,

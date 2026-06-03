@@ -5,7 +5,7 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["server.ts", "scheduler.ts", "routes/**/*.ts"],
+  "include": ["server/**/*.ts"],
   "references": [
     { "path": "../../shared" },
     { "path": "../core" },

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import preferenceRoutes from '../routes/preferences.js';
+import preferenceRoutes from '../server/routes/preferences.js';
 
 describe('preference routes', () => {
   it('returns an empty profile when OPENCLAUDE.md is missing', async () => {

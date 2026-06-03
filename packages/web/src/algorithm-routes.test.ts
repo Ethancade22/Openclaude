@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
-import algorithmRoutes from '../routes/algorithm.js';
+import algorithmRoutes from '../server/routes/algorithm.js';
 
 describe('algorithm routes', () => {
   it('returns default preferences when no config has been saved', async () => {

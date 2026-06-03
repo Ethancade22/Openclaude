@@ -49,7 +49,7 @@ describe('GenerativeMemory LLM integration', () => {
     const memory = new GenerativeMemory({
       enableLLM: true,
       llmEndpoint: 'https://open.bigmodel.cn/api/paas/v4',
-      llmModel: 'glm-4-flash',
+      llmModel: 'glm-5',
       llmApiKeyEnvVar: 'ZHIPU_API_KEY_TEST',
       maxInsights: 10,
     });
@@ -85,7 +85,7 @@ describe('GenerativeMemory LLM integration', () => {
     const memory = new GenerativeMemory({
       enableLLM: true,
       llmEndpoint: 'https://open.bigmodel.cn/api/paas/v4',
-      llmModel: 'glm-4-flash',
+      llmModel: 'glm-5',
       llmApiKeyEnvVar: 'ZHIPU_API_KEY_TEST',
       maxInsights: 10,
     });
@@ -100,7 +100,7 @@ describe('GenerativeMemory LLM integration', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://open.bigmodel.cn/api/paas/v4/chat/completions');
-    expect(JSON.parse(String(init.body))).toMatchObject({ model: 'glm-4-flash' });
+    expect(JSON.parse(String(init.body))).toMatchObject({ model: 'glm-5' });
     expect(reasons).toEqual({
       personalReason: 'Personal GLM reason',
       expertReason: 'Expert GLM reason',

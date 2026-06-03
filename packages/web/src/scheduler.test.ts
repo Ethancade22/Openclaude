@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startScheduledAIHOTSync } from '../scheduler.js';
+import { startScheduledAIHOTSync } from '../server/scheduler.js';
 import type { ContentItem, ContentSource, PipelineStats } from '@openclaude/shared';
 
 describe('scheduled AIHOT sync', () => {

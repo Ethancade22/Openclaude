@@ -10,8 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@openclaude/mcp-bus": "workspace:*",
-    "@openclaude/memory": "workspace:*",
     "@openclaude/shared": "workspace:*",
     "yaml": "^2.9.0"
   }

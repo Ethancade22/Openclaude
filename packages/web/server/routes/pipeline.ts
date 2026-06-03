@@ -1,8 +1,6 @@
 import { Hono } from 'hono';
-import type { AIHOTCategory } from '@openclaude/core';
-import type { AIHOTChannel } from '@openclaude/core';
 import type { MemoryManager } from '@openclaude/memory';
-import type { PipelineEngine } from '@openclaude/pipeline';
+import type { AIHOTCategory, AIHOTChannel, PipelineEngine } from '@openclaude/pipeline';
 import type { IStorage } from '@openclaude/storage';
 import type {
   ContentItem,

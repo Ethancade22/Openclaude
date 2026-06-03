@@ -6,8 +6,6 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
-    { "path": "../../shared" },
-    { "path": "../memory" },
-    { "path": "../mcp-bus" }
+    { "path": "../../shared" }
   ]
 }

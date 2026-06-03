@@ -1,8 +1,8 @@
 # OpenClaude default configuration
 llm:
-  endpoint: "https://api.deepseek.com/v1"
-  model: "deepseek-chat"
-  api_key_env: "DEEPSEEK_API_KEY"
+  endpoint: "https://open.bigmodel.cn/api/paas/v4"
+  model: "glm-5"
+  api_key_env: "ZHIPUAI_API_KEY"
   max_tokens: 4096
   temperature: 0.7
 
@@ -23,9 +23,9 @@ sources:
 memory:
   generative:
     enable_llm: true
-    llm_endpoint: "https://api.deepseek.com/v1"
-    llm_model: "deepseek-chat"
-    llm_api_key_env: "DEEPSEEK_API_KEY"
+    llm_endpoint: "https://open.bigmodel.cn/api/paas/v4"
+    llm_model: "glm-5"
+    llm_api_key_env: "ZHIPUAI_API_KEY"
     max_insights: 20
 
 pipeline:

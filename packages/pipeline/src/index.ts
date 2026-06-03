@@ -20,10 +20,32 @@ import type {
   AlgorithmPreferences,
 } from '@openclaude/shared';
 import { MemoryManager } from '@openclaude/memory';
-import { AIHOTClient, discoverChannelsFromItems, mapAIHOTItems } from '@openclaude/core';
-import type { AIHOTChannel } from '@openclaude/core';
-import type { AIHOTCategory, AIHOTDailyResponse } from '@openclaude/core';
+import { AIHOTClient, discoverChannelsFromItems } from './sources/aihot-client.js';
+import { mapAIHOTItems } from './sources/aihot-mapper.js';
+import type { AIHOTCategory, AIHOTChannel, AIHOTDailyResponse } from './sources/aihot-client.js';
 import { createHash, randomUUID } from 'node:crypto';
+
+export {
+  AIHOTClient,
+  discoverChannelsFromItems,
+  getAIHOTSourceId,
+  inferAIHOTSourceType,
+  normalizeAIHOTSourceName,
+} from './sources/aihot-client.js';
+export type {
+  AIHOTCategory,
+  AIHOTChannel,
+  AIHOTClientConfig,
+  AIHOTDailyResponse,
+  AIHOTDailySection,
+  AIHOTDailiesResponse,
+  AIHOTItem,
+  AIHOTItemsPageParams,
+  AIHOTItemsResponse,
+  AIHOTPaginatedItemsParams,
+  AIHOTPaginatedItemsResponse,
+} from './sources/aihot-client.js';
+export { mapAIHOTItem, mapAIHOTItems } from './sources/aihot-mapper.js';
 
 /** 流水线阶段处理器 */
 export type StageProcessor = (

@@ -11,8 +11,6 @@
   },
   "dependencies": {
     "@openclaude/shared": "workspace:*",
-    "@openclaude/memory": "workspace:*",
-    "@openclaude/mcp-bus": "workspace:*",
-    "@openclaude/core": "workspace:*"
+    "@openclaude/memory": "workspace:*"
   }
 }

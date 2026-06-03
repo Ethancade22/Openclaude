@@ -67,12 +67,6 @@ importers:
 
   packages/core:
     dependencies:
-      '@openclaude/mcp-bus':
-        specifier: workspace:*
-        version: link:../mcp-bus
-      '@openclaude/memory':
-        specifier: workspace:*
-        version: link:../memory
       '@openclaude/shared':
         specifier: workspace:*
         version: link:../../shared
@@ -100,12 +94,6 @@ importers:
 
   packages/pipeline:
     dependencies:
-      '@openclaude/core':
-        specifier: workspace:*
-        version: link:../core
-      '@openclaude/mcp-bus':
-        specifier: workspace:*
-        version: link:../mcp-bus
       '@openclaude/memory':
         specifier: workspace:*
         version: link:../memory

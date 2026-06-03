@@ -8,8 +8,18 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="mask-icon" href="/favicon.svg" color="#06b6d4" />
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen">
+<body>
   <div id="root"></div>
+  <script>
+    (function () {
+      try {
+        var theme = window.localStorage.getItem('openclaude.theme') || 'dark';
+        document.documentElement.classList.toggle('dark', theme !== 'light');
+      } catch (_) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

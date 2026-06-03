@@ -8,9 +8,10 @@ import InlineError from './InlineError';
 
 interface ResolvedEvidencePanelProps {
   recommendation: Recommendation;
+  compact?: boolean;
 }
 
-export default function ResolvedEvidencePanel({ recommendation }: ResolvedEvidencePanelProps): JSX.Element {
+export default function ResolvedEvidencePanel({ recommendation, compact = false }: ResolvedEvidencePanelProps): JSX.Element {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -35,17 +36,17 @@ export default function ResolvedEvidencePanel({ recommendation }: ResolvedEviden
   const rawCounts = recommendation.evidence;
 
   return (
-    <div className="rounded-lg border border-gray-800 bg-gray-950/60">
+    <div className="rounded-lg border border-[var(--oc-border)] bg-[var(--oc-surface-muted)]">
       <button
         type="button"
         onClick={(): void => void toggle()}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-gray-300 transition hover:bg-gray-900"
+        className={`flex w-full items-center justify-between gap-3 text-left text-xs text-[var(--oc-text-soft)] transition hover:bg-[var(--oc-surface-strong)] ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}
       >
         <span className="inline-flex items-center gap-2">
-          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
           {t('evidence.chain')}
         </span>
-        <span className="text-gray-500">
+        <span className="truncate text-[var(--oc-muted)]">
           {t('evidence.counts', {
             episodic: rawCounts.episodicEntryIds.length,
             semantic: rawCounts.semanticEntityIds.length,
@@ -55,8 +56,8 @@ export default function ResolvedEvidencePanel({ recommendation }: ResolvedEviden
       </button>
 
       {open && (
-        <div className="space-y-3 border-t border-gray-800 p-3">
-          {loading && <div className="text-xs text-gray-500">{t('evidence.resolving')}</div>}
+        <div className={`space-y-3 border-t border-[var(--oc-border)] ${compact ? 'p-2.5' : 'p-3'}`}>
+          {loading && <div className="text-xs text-[var(--oc-muted)]">{t('evidence.resolving')}</div>}
           {error && <InlineError message={error} />}
           {evidence && (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -118,9 +119,9 @@ function EvidenceBlock({
   empty: string;
 }): JSX.Element {
   const colors = {
-    blue: 'border-blue-500/30 bg-blue-500/10 text-blue-200',
-    green: 'border-green-500/30 bg-green-500/10 text-green-200',
-    amber: 'border-amber-500/30 bg-amber-500/10 text-amber-200',
+    blue: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-200',
+    green: 'border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-200',
+    amber: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-200',
   };
 
   return (

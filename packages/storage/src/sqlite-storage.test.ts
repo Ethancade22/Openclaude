@@ -247,7 +247,7 @@ describe('SqliteStorage', () => {
     await db.saveRecommendation(recommendation);
     await db.markRecommendationFeedback(recommendation.id, feedback);
     await db.savePipelineStats(stats);
-    await db.setConfig('llm.model', 'deepseek-chat');
+    await db.setConfig('llm.model', 'glm-5');
 
     expect(await db.getEntity(entity.id)).toMatchObject({ ...entity, userAffinity: 0.9 });
     expect(await db.getEntities([entity.id, 'missing'])).toMatchObject([{ id: entity.id }]);
@@ -265,7 +265,7 @@ describe('SqliteStorage', () => {
     expect(await db.getRecommendations(1)).toMatchObject([{ id: recommendation.id, hasFeedback: true }]);
     expect(await db.getLatestPipelineStats()).toEqual(stats);
     expect(await db.listPipelineStats(5)).toEqual([stats]);
-    expect(await db.getConfig('llm.model')).toBe('deepseek-chat');
+    expect(await db.getConfig('llm.model')).toBe('glm-5');
   });
 
   it('rolls back failed transactions and can clear all data', async () => {
@@ -294,9 +294,9 @@ describe('SqliteStorage', () => {
       storage: { path: string };
     };
 
-    expect(config.llm.endpoint).toBe('https://api.deepseek.com/v1');
-    expect(config.llm.model).toBe('deepseek-chat');
-    expect(config.llm.api_key_env).toBe('DEEPSEEK_API_KEY');
+    expect(config.llm.endpoint).toBe('https://open.bigmodel.cn/api/paas/v4');
+    expect(config.llm.model).toBe('glm-5');
+    expect(config.llm.api_key_env).toBe('ZHIPUAI_API_KEY');
     expect(config.plugins[0]).toMatchObject({ name: 'rss-source', command: 'python', enabled: true });
     expect(config.storage.path).toBe('./data/openclaude.db');
   });

@@ -1,5 +1,6 @@
-import { BrainCircuit, Gauge, Languages, Newspaper } from 'lucide-react';
+import { BrainCircuit, Gauge, Languages, Moon, Newspaper, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n-context';
 import type { MessageKey } from '../i18n';
 
@@ -24,22 +25,38 @@ const tabs: Array<{ id: Page; labelKey: MessageKey; icon: JSX.Element }> = [
   { id: 'control', labelKey: 'nav.control', icon: <Gauge className="h-4 w-4" /> },
 ];
 
+type Theme = 'dark' | 'light';
+
+const THEME_STORAGE_KEY = 'openclaude.theme';
+
 export default function Layout({ currentPage, onPageChange, feedback, commandBar, children }: LayoutProps): JSX.Element {
   const { locale, setLocale, t } = useI18n();
+  const [theme, setTheme] = useState<Theme>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      'content',
+      theme === 'dark' ? '#020617' : '#f3f7fb',
+    );
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
-      <div className="fixed inset-0 pointer-events-none bg-[linear-gradient(rgba(148,163,184,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.04)_1px,transparent_1px)] bg-[size:32px_32px]" />
+    <div className="min-h-screen bg-[var(--oc-bg)] text-[var(--oc-text)]">
+      <div className="pointer-events-none fixed inset-0 oc-grid" />
 
-      <nav className="sticky top-0 z-50 border-b border-gray-800 bg-gray-950/90 backdrop-blur">
+      <nav className="sticky top-0 z-50 border-b border-[var(--oc-border)] bg-[var(--oc-bg)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:px-6">
           <div className="min-w-0">
-            <div className="truncate text-base font-semibold tracking-wide text-white">{t('app.name')}</div>
-            <div className="hidden text-[11px] uppercase tracking-[0.2em] text-cyan-500/80 sm:block">{t('app.subtitle')}</div>
+            <div className="truncate text-base font-semibold tracking-wide text-[var(--oc-text)]">{t('app.name')}</div>
+            <div className="hidden text-[11px] uppercase tracking-[0.2em] text-cyan-600/80 dark:text-cyan-500/80 sm:block">{t('app.subtitle')}</div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex gap-1 rounded-lg border border-gray-800 bg-gray-900/70 p-1">
+            <div className="flex gap-1 rounded-lg border border-[var(--oc-border)] bg-[var(--oc-surface-muted)] p-1">
               {tabs.map((tab) => {
                 const label = t(tab.labelKey);
                 return (
@@ -51,8 +68,8 @@ export default function Layout({ currentPage, onPageChange, feedback, commandBar
                     title={label}
                     className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition ${
                       currentPage === tab.id
-                        ? 'bg-cyan-500/15 text-cyan-100'
-                        : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
+                        ? 'bg-[var(--oc-accent-soft)] text-cyan-700 dark:text-cyan-100'
+                        : 'text-[var(--oc-muted-strong)] hover:bg-[var(--oc-surface-strong)] hover:text-[var(--oc-text)]'
                     }`}
                   >
                     {tab.icon}
@@ -62,8 +79,18 @@ export default function Layout({ currentPage, onPageChange, feedback, commandBar
               })}
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-gray-800 bg-gray-900/70 p-1">
-              <Languages className="ml-2 hidden h-4 w-4 text-gray-500 sm:block" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={(): void => setTheme(nextTheme)}
+              aria-label={nextTheme === 'light' ? '切换到日间模式' : '切换到夜间模式'}
+              title={nextTheme === 'light' ? '切换到日间模式' : '切换到夜间模式'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--oc-border)] bg-[var(--oc-surface-muted)] text-[var(--oc-muted-strong)] transition hover:bg-[var(--oc-surface-strong)] hover:text-[var(--oc-text)]"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            </button>
+
+            <div className="flex items-center gap-1 rounded-lg border border-[var(--oc-border)] bg-[var(--oc-surface-muted)] p-1">
+              <Languages className="ml-2 hidden h-4 w-4 text-[var(--oc-muted)] sm:block" aria-hidden="true" />
               {(['zh', 'en'] as const).map((item) => (
                 <button
                   key={item}
@@ -73,8 +100,8 @@ export default function Layout({ currentPage, onPageChange, feedback, commandBar
                   title={item === 'zh' ? t('language.zh') : t('language.en')}
                   className={`rounded-md px-2 py-2 text-xs font-semibold transition sm:px-3 ${
                     locale === item
-                      ? 'bg-cyan-500/15 text-cyan-100'
-                      : 'text-gray-500 hover:bg-gray-800 hover:text-gray-200'
+                      ? 'bg-[var(--oc-accent-soft)] text-cyan-700 dark:text-cyan-100'
+                      : 'text-[var(--oc-muted)] hover:bg-[var(--oc-surface-strong)] hover:text-[var(--oc-text)]'
                   }`}
                 >
                   {item === 'zh' ? '中' : 'EN'}
@@ -86,7 +113,7 @@ export default function Layout({ currentPage, onPageChange, feedback, commandBar
       </nav>
 
       {commandBar && (
-        <div className="sticky top-14 z-40 border-b border-gray-900 bg-gray-950/85 backdrop-blur">
+        <div className="sticky top-14 z-40 border-b border-[var(--oc-border)] bg-[var(--oc-bg)] backdrop-blur">
           <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6">
             {commandBar}
           </div>
@@ -100,16 +127,21 @@ export default function Layout({ currentPage, onPageChange, feedback, commandBar
       </main>
 
       {feedback && (
-        <div className={`fixed bottom-6 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border px-4 py-3 text-sm font-medium shadow-2xl shadow-black/40 animate-fade-in ${
+        <div className={`fixed bottom-6 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border px-4 py-3 text-sm font-medium shadow-2xl shadow-black/25 animate-fade-in ${
           feedback.type === 'success'
-            ? 'border-green-500/40 bg-green-950/95 text-green-100'
+            ? 'border-green-500/40 bg-green-50/95 text-green-800 dark:bg-green-950/95 dark:text-green-100'
             : feedback.type === 'error'
-              ? 'border-red-500/40 bg-red-950/95 text-red-100'
-              : 'border-cyan-500/40 bg-cyan-950/95 text-cyan-100'
+              ? 'border-red-500/40 bg-red-50/95 text-red-800 dark:bg-red-950/95 dark:text-red-100'
+              : 'border-cyan-500/40 bg-cyan-50/95 text-cyan-800 dark:bg-cyan-950/95 dark:text-cyan-100'
         }`}>
           {feedback.message}
         </div>
       )}
     </div>
   );
+}
+
+function readInitialTheme(): Theme {
+  if (typeof window === 'undefined') return 'dark';
+  return window.localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
 }

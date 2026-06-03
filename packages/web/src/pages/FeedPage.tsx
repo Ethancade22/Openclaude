@@ -51,10 +51,10 @@ export default function FeedPage({
           { label: t('metric.algorithm'), value: algorithmModeLabel(algorithmPreferences.mode, locale) },
         ]}
         />
-        <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-800 bg-gray-900/50 px-4 py-20 text-center">
-          <Newspaper className="h-12 w-12 text-gray-700" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-semibold text-white">{t('feed.empty.title')}</h2>
-          <p className="mt-2 max-w-md text-sm leading-6 text-gray-400">
+        <div className="mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--oc-border)] bg-[var(--oc-surface-muted)] px-4 py-20 text-center">
+          <Newspaper className="h-12 w-12 text-[var(--oc-muted)]" aria-hidden="true" />
+          <h2 className="mt-4 text-xl font-semibold text-[var(--oc-text)]">{t('feed.empty.title')}</h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--oc-muted-strong)]">
             {t('feed.empty.body')}
           </p>
         </div>
@@ -78,7 +78,7 @@ export default function FeedPage({
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
         {recommendations.map((rec) => (
           <FeedCard
             key={rec.id}

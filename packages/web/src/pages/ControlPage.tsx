@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Play, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Database, Play, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { AlgorithmPreferences, ContentItem, ContentSource, PipelineRunPlan, PipelineStats, Recommendation } from '@openclaude/shared';
 import type { MemoryStatsResponse, PipelineRunOptions, PluginInfo, RuntimeStatus } from '../api';
@@ -151,6 +151,36 @@ export default function ControlPage({
         />
       </section>
 
+      {runtimeStatus?.storage && (
+        <section className="rounded-lg border border-[var(--oc-border)] bg-[var(--oc-surface)] p-4 shadow-[var(--oc-shadow)]">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Database className="h-4 w-4 text-cyan-600 dark:text-cyan-400" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-[var(--oc-text)]">本地记忆库</h2>
+                <span className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                  runtimeStatus.storage.exists
+                    ? 'border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-200'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-200'
+                }`}>
+                  {runtimeStatus.storage.exists ? '已连接' : '未创建'}
+                </span>
+              </div>
+              <p className="mt-2 break-all rounded-md border border-[var(--oc-border)] bg-[var(--oc-surface-muted)] px-3 py-2 font-mono text-xs text-[var(--oc-text-soft)]">
+                {runtimeStatus.storage.path}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:min-w-[440px]">
+              <StorageCount label={t('metric.content')} value={runtimeStatus.storage.counts.content} />
+              <StorageCount label={t('metric.recommended')} value={runtimeStatus.storage.counts.recommendations} />
+              <StorageCount label={t('metric.episodic')} value={runtimeStatus.storage.counts.episodic} />
+              <StorageCount label={t('metric.entities')} value={runtimeStatus.storage.counts.semanticEntities} />
+              <StorageCount label={t('metric.topics')} value={runtimeStatus.storage.counts.topics} />
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="rounded-lg border border-gray-800 bg-gray-900/70 p-4">
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -238,6 +268,15 @@ export default function ControlPage({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function StorageCount({ label, value }: { label: string; value: number }): JSX.Element {
+  return (
+    <div className="rounded-md border border-[var(--oc-border)] bg-[var(--oc-surface-muted)] px-3 py-2">
+      <div className="text-[11px] uppercase text-[var(--oc-muted)]">{label}</div>
+      <div className="text-sm font-semibold tabular-nums text-[var(--oc-text)]">{value}</div>
     </div>
   );
 }

@@ -2,9 +2,102 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --oc-bg: #f3f7fb;
+  --oc-bg-soft: #eaf1f7;
+  --oc-surface: #ffffff;
+  --oc-surface-muted: #f8fafc;
+  --oc-surface-strong: #edf3f8;
+  --oc-border: #d7e2ec;
+  --oc-border-strong: #b9c7d6;
+  --oc-text: #0f172a;
+  --oc-text-soft: #334155;
+  --oc-muted: #64748b;
+  --oc-muted-strong: #475569;
+  --oc-chip: #eef4f9;
+  --oc-shadow: 0 14px 34px rgb(15 23 42 / 0.08);
+  --oc-grid: rgb(15 23 42 / 0.045);
+  --oc-accent: #0891b2;
+  --oc-accent-soft: rgb(8 145 178 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --oc-bg: #030712;
+  --oc-bg-soft: #07111f;
+  --oc-surface: #111827;
+  --oc-surface-muted: #0f172a;
+  --oc-surface-strong: #020617;
+  --oc-border: #1f2937;
+  --oc-border-strong: #374151;
+  --oc-text: #f8fafc;
+  --oc-text-soft: #d1d5db;
+  --oc-muted: #6b7280;
+  --oc-muted-strong: #9ca3af;
+  --oc-chip: #030712;
+  --oc-shadow: 0 18px 45px rgb(0 0 0 / 0.22);
+  --oc-grid: rgb(148 163 184 / 0.04);
+  --oc-accent: #22d3ee;
+  --oc-accent-soft: rgb(34 211 238 / 0.12);
+}
+
+html,
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #030712;
+  min-height: 100%;
+}
+
+body {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--oc-bg);
+  color: var(--oc-text);
+}
+
+.oc-grid {
+  background-image:
+    linear-gradient(var(--oc-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--oc-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html:not(.dark) .bg-gray-950,
+html:not(.dark) .bg-gray-950\/60,
+html:not(.dark) .bg-gray-950\/70,
+html:not(.dark) .bg-gray-950\/80,
+html:not(.dark) .bg-gray-900,
+html:not(.dark) .bg-gray-900\/50,
+html:not(.dark) .bg-gray-900\/70,
+html:not(.dark) .bg-gray-900\/80,
+html:not(.dark) .bg-gray-900\/90 {
+  background-color: var(--oc-surface);
+}
+
+html:not(.dark) .bg-gray-800,
+html:not(.dark) .bg-gray-800\/60,
+html:not(.dark) .bg-gray-800\/70,
+html:not(.dark) .bg-gray-800\/80 {
+  background-color: var(--oc-surface-muted);
+}
+
+html:not(.dark) .border-gray-900,
+html:not(.dark) .border-gray-800,
+html:not(.dark) .border-gray-800\/80,
+html:not(.dark) .border-gray-700 {
+  border-color: var(--oc-border);
+}
+
+html:not(.dark) .text-white,
+html:not(.dark) .text-gray-100,
+html:not(.dark) .text-gray-200,
+html:not(.dark) .text-gray-300 {
+  color: var(--oc-text);
+}
+
+html:not(.dark) .text-gray-400,
+html:not(.dark) .text-gray-500,
+html:not(.dark) .text-gray-600,
+html:not(.dark) .text-gray-700 {
+  color: var(--oc-muted);
 }
 
 @keyframes fade-in {

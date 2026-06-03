@@ -345,7 +345,7 @@ plugins/<name>/
 - **日报接口**：最新日报、指定日期日报、日报归档
 - **分类体系**：ai-models / ai-products / industry / paper / tip
 
-`AIHOTClient`（`@openclaude/core`）封装了完整的 API 调用逻辑，`mapAIHOTItems()` 将 AIHOT 的数据格式转换为 OpenClaude 的 `ContentItem` 标准格式。Pipeline Engine 的 `runFromAIHOT()` 方法提供一键拉取+处理+推荐的端到端流程。
+`AIHOTClient`（`@openclaude/pipeline` 的 source adapter）封装了完整的 API 调用逻辑，`mapAIHOTItems()` 将 AIHOT 的数据格式转换为 OpenClaude 的 `ContentItem` 标准格式。Pipeline Engine 的 `runFromAIHOT()` 方法提供一键拉取+处理+推荐的端到端流程。
 
 ---
 

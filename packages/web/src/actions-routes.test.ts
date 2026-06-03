@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
-import actionRoutes from '../routes/actions.js';
+import actionRoutes from '../server/routes/actions.js';
 import type { ContentItem, ContentSource, Recommendation } from '@openclaude/shared';
 
 describe('action routes', () => {

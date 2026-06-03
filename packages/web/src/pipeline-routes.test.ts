@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import pipelineRoutes from '../routes/pipeline.js';
+import pipelineRoutes from '../server/routes/pipeline.js';
 import type { ContentItem, ContentSource, PipelineStats } from '@openclaude/shared';
 
 describe('pipeline routes', () => {

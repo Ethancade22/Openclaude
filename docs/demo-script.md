@@ -13,7 +13,7 @@
 - 终端窗口大小：至少 120 列 x 40 行
 - 确保 AIHOT API 可访问（`curl https://aihot.virxact.com/api/public/items?mode=selected&take=5` 返回 200）
 - 清空之前的数据库：删除 `data/openclaude.db`（如果存在）
-- 环境变量已设置：`DEEPSEEK_API_KEY`（如需 LLM 功能）
+- 环境变量已设置：`ZHIPUAI_API_KEY`（如需 LLM 功能）
 - 运行 `pnpm build` 确保构建成功
 
 ---

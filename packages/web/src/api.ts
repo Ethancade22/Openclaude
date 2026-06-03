@@ -295,6 +295,17 @@ export interface RuntimeStatus {
     apiKeyEnv: string;
     configured: boolean;
   };
+  storage: {
+    path: string;
+    exists: boolean;
+    counts: {
+      content: number;
+      episodic: number;
+      semanticEntities: number;
+      topics: number;
+      recommendations: number;
+    };
+  };
 }
 
 export function getRuntimeStatus(): Promise<RuntimeStatus> {

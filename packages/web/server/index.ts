@@ -92,8 +92,16 @@ startScheduledAIHOTSync(state, {
   take: aihotConfig.take,
 });
 
-app.get('/api/runtime/status', (c) => {
+app.get('/api/runtime/status', async (c) => {
   const llm = config.memory.generative;
+  const [contentCount, episodicCount, semanticEntityCount, topicCount, recommendations] = await Promise.all([
+    storage.getContentCount(),
+    storage.getEpisodicCount(),
+    storage.getEntityCount(),
+    storage.listTopics().then((topics) => topics.length),
+    storage.getRecommendations(1000),
+  ]);
+
   return c.json({
     llm: {
       enabled: llm.enableLLM,
@@ -102,6 +110,17 @@ app.get('/api/runtime/status', (c) => {
       model: llm.llmModel,
       apiKeyEnv: llm.llmApiKeyEnv,
       configured: Boolean(process.env[llm.llmApiKeyEnv]),
+    },
+    storage: {
+      path: config.storage.path,
+      exists: existsSync(config.storage.path),
+      counts: {
+        content: contentCount,
+        episodic: episodicCount,
+        semanticEntities: semanticEntityCount,
+        topics: topicCount,
+        recommendations: recommendations.length,
+      },
     },
   });
 });

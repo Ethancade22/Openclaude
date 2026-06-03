@@ -6,7 +6,7 @@
  */
 
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { DEFAULT_ALGORITHM_PREFERENCES, type AlgorithmPreferences } from '@openclaude/shared';
 
@@ -91,9 +91,9 @@ export interface PluginConfig {
   config?: Record<string, unknown>;
 }
 
-const DEFAULT_LLM_ENDPOINT = 'https://api.deepseek.com/v1';
-const DEFAULT_LLM_MODEL = 'deepseek-chat';
-const DEFAULT_LLM_API_KEY_ENV = 'DEEPSEEK_API_KEY';
+const DEFAULT_LLM_ENDPOINT = 'https://open.bigmodel.cn/api/paas/v4';
+const DEFAULT_LLM_MODEL = 'glm-5';
+const DEFAULT_LLM_API_KEY_ENV = 'ZHIPUAI_API_KEY';
 
 const DEFAULT_CONFIG: AppConfig = {
   llm: {
@@ -146,21 +146,47 @@ export function loadConfig(configPath?: string): AppConfig {
     : [
         resolve(process.cwd(), 'config', 'default.yaml'),
         resolve(process.cwd(), 'config', 'default.yml'),
+        resolve(process.cwd(), '..', '..', 'config', 'default.yaml'),
+        resolve(process.cwd(), '..', '..', 'config', 'default.yml'),
       ];
 
   for (const path of paths) {
     if (existsSync(path)) {
       try {
-        const raw = readFileSync(path, 'utf-8');
-        const parsed = parseYaml(raw);
-        return deepMerge(DEFAULT_CONFIG, transformYamlKeys(parsed)) as AppConfig;
+        const rawConfig = readFileSync(path, 'utf-8');
+        const parsed = parseYaml(rawConfig);
+        const config = deepMerge(DEFAULT_CONFIG, transformYamlKeys(parsed)) as AppConfig;
+        return normalizeConfigPaths(config, path);
       } catch {
         // Fall back to built-in defaults when the YAML cannot be parsed.
       }
     }
   }
 
-  return DEFAULT_CONFIG;
+  return normalizeConfigPaths(DEFAULT_CONFIG);
+}
+
+export function resolveStoragePath(storagePath: string, configPath?: string): string {
+  if (isAbsolute(storagePath)) return storagePath;
+  if (configPath) {
+    return resolve(resolveConfigRoot(configPath), storagePath);
+  }
+  return resolve(process.cwd(), storagePath);
+}
+
+function resolveConfigRoot(configPath: string): string {
+  const configDir = dirname(resolve(configPath));
+  return basename(configDir) === 'config' ? dirname(configDir) : configDir;
+}
+
+function normalizeConfigPaths(config: AppConfig, configPath?: string): AppConfig {
+  return {
+    ...config,
+    storage: {
+      ...config.storage,
+      path: resolveStoragePath(config.storage.path, configPath),
+    },
+  };
 }
 
 function transformYamlKeys(obj: unknown): unknown {
