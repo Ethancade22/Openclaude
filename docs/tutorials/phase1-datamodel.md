@@ -598,9 +598,328 @@ meta: {
 
 ---
 
-## 🔗 下一步
+## 🆕 新增共享类型（v2.0）
 
-学完第一阶段后，继续查看实际代码实现：
-1. 查看 `packages/memory/src/episodic.ts` 如何实现 EpisodicMemory
-2. 查看 `packages/storage/src/sqlite-storage.ts` 如何映射类型到数据库表
-3. 进入第二阶段：存储层
+### 问题 11: BrowserReadingEvent 如何追踪用户的阅读行为？
+
+**代码位置：** `shared/types/browser.ts`
+
+**答案：**
+
+浏览器扩展通过 Chrome MV3 的 content.js，在用户打开页面时自动追踪阅读行为：
+
+```typescript
+export interface BrowserReadingEvent {
+  id?: string;
+  url: string;
+  title: string;
+  referrer?: string;
+  activeTimeMs: number;   // 页面活跃时间（毫秒）
+  scrollDepth: number;    // 滚动深度 0-100
+  scrollMaxDepth: number; // 最大滚动深度
+  eventType: 'heartbeat' | 'visibility' | 'focused';
+  // 心跳：每 15 秒检测一次
+  // 可见性：页面隐藏/显示时触发
+  // 聚焦：用户开始阅读时触发
+  sessionId: string;
+  browser: string;
+  os: string;
+  deviceType: string;
+  pageLoadTime: number;
+  updatedAt?: string;
+}
+```
+
+**关键设计原理：**
+
+```
+追踪机制：
+  用户在页面活跃 → 每 15 秒心跳检测 →
+    content.js 读取 activeTimeMs / scrollDepth
+      ↓
+    background.js 批量打包（batchDuration 5000ms）
+      ↓
+    POST /api/browser-events 写入 browser_event 表
+      ↓
+    MemoryManager 根据阅读时长更新 affinity
+
+字段设计考虑：
+  activeTimeMs 而非 readDuration：
+    被动追踪无法区分"正在读"和"挂后台"
+    通过 visibilitychange 事件过滤非活跃时段
+  
+  scrollMaxDepth vs scrollDepth：
+    scrollDepth = 当前滚动位置
+    scrollMaxDepth = 本次会话最高位置
+    区分"扫了一眼" vs "认真阅读到底部"
+```
+
+**实际应用场景：**
+
+```typescript
+// 场景：系统根据被动阅读数据调整推荐
+
+// 用户打开了文章 A 但没有保存
+// 系统追踪到：
+//   activeTimeMs: 180000 (3 分钟)
+//   scrollMaxDepth: 92 (读到了底部)
+
+// MemoryManager 判断：
+//   180s > 120s 阈值 → 视为"深读"
+//   → 触发 updateAffinity(+0.15)
+
+// 相比主动保存（+1.0）信号弱，但胜在不需要用户操作
+```
+
+---
+
+### 问题 12: AlgorithmModes 如何控制推荐策略？
+
+**代码位置：** `shared/types/user-memory.ts`
+
+**答案：**
+
+```typescript
+export type AlgoMode = 'off' | 'define' | 'adjust';
+
+export interface AlgorithmPreferences {
+  mode: AlgoMode;
+  customRules?: CustomRule[];
+  // define 模式时生效的关键词规则
+  focusKeywords?: string[];    // 必须包含
+  excludeKeywords?: string[];  // 必须排除
+}
+
+export interface CustomRule {
+  id: string;
+  field: 'title' | 'content' | 'source';
+  operator: 'contains' | 'not_contains' | 'matches';
+  value: string;
+}
+```
+
+**三种模式对比：**
+
+```
+Off（关闭个性化）:
+  - 不读取任何用户记忆
+  - 按源质量 + 新鲜度排序
+  - 等同"无推荐算法"的原始排序
+
+Define（规则定义）:
+  - 只使用 focusKeywords / excludeKeywords
+  - 不过滤用户历史行为
+  - 适合想要特定信息（如"只看 AI 新闻"）
+
+Adjust（记忆驱动，默认）:
+  - 完整使用三层记忆系统
+  - 结合用户行为历史 + 实体亲和度
+  - 自动适配用户的兴趣变化
+```
+
+**实际场景：**
+
+```typescript
+// 场景 1：用户只关心 AI 新闻
+// 设置 mode: 'define'
+// focusKeywords: ['AI', '人工智能', 'machine learning']
+// → 只有包含这些关键词的内容才会被推荐
+
+// 场景 2：用户想看全网热点
+// 设置 mode: 'off'
+// → 无个性化过滤，按新鲜度排序
+
+// 场景 3：默认推荐
+// 设置 mode: 'adjust'
+// → MemoryManager 根据历史行为 + 实体亲和度自动排序
+```
+
+---
+
+### 问题 13: MemoryDiff 如何帮助用户理解系统变化？
+
+**代码位置：** `shared/types/memory.ts` + `packages/web/server/routes/actions.ts`
+
+**答案：**
+
+当用户执行操作（保存/喜欢/忽略）后，API 返回 MemoryDiff，展示这次操作对记忆系统的影响：
+
+```typescript
+export interface MemoryDiff {
+  entityChanges: EntityAffinityDelta[];
+  // 受影响的实体列表
+
+  topicChanges: TopicAffinityDelta[];
+  // 受影响的主题列表
+
+  summary: string;
+  // 自然语言描述的变化摘要
+}
+
+export interface EntityAffinityDelta {
+  entityId: string;
+  entityName: string;
+  entityType: EntityType;
+  oldValue: number;
+  newValue: number;
+  delta: number;  // 变化量，范围 [-1, 1]
+}
+```
+
+**三档反馈的信号映射：**
+
+```
+反馈操作        AffinityDelta    含义
+─────────────────────────────────────────
+like (喜欢)     +0.3             强正面信号
+save (保存)     +0.5             最强正面信号
+dismiss (忽略)  -0.4             中等负面信号
+
+每个操作会触发多个实体的批量更新：
+  like 一篇文章
+    → TensorFlow +0.3 (实体)
+    → AI +0.2 (主题)
+    → 技术文章 +0.1 (分类)
+```
+
+**API 返回示例：**
+
+```json
+{
+  "entityChanges": [
+    {
+      "entityName": "OpenClaw",
+      "entityType": "org",
+      "oldValue": 0.65,
+      "newValue": 0.95,
+      "delta": 0.30
+    }
+  ],
+  "summary": "增强了与 OpenClaw 的关联度 (+0.30)"
+}
+```
+
+---
+
+### 问题 14: UserArticleMemory 如何保存用户的阅读收藏？
+
+**代码位置：** `shared/types/user-memory.ts`
+
+**答案：**
+
+```typescript
+export interface SaveFolder {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+  articleCount: number;
+}
+
+export interface UserArticleMemory {
+  id?: string;
+  contentId: string;
+  url: string;
+  title: string;
+  savedAt: string;
+  folderId?: string;    // 可选：归入收藏夹
+  tags?: string[];      // 用户自定义标签
+  notes?: string;       // 用户笔记
+  readCount: number;
+  lastReadAt?: string;
+}
+```
+
+**设计思路：**
+
+```
+收藏夹 vs 标签的双重组织方式：
+
+  收藏夹（文件夹）：
+    ├─ 类似浏览器的书签栏
+    ├─ 层级结构，适合分类管理
+    └─ 一篇文章属于一个文件夹
+
+  标签：
+    ├─ 灵活标记，不限数量
+    ├─ 适合跨分类检索
+    └─ 一篇文章可以有多个标签
+
+  存储方式：
+    user_articles 表 + save_folder 表
+    外键关联 folderId
+```
+
+---
+
+### 问题 15: ConfidenceSignals 如何评估推荐理由的质量？
+
+**代码位置：** `packages/memory/src/generative.ts`
+
+**答案：**
+
+```typescript
+export interface ConfidenceSignals {
+  entityAffinity: number;    // 实体亲和度信号 0-1
+  topicStrength: number;     // 主题强度信号 0-1
+  episodicEvidence: number;  // 行为证据信号 0-1
+  contentAffinity: number;   // 内容亲和信号 0-1
+  relationDensity: number;   // 关系密度信号 0-1
+  signalBreadth: number;     // 信号广度 0-1
+}
+```
+
+**6 维信号的评分标准：**
+
+```
+维度              高(>0.7)        中(0.3-0.7)     低(<0.3)
+──────────────────────────────────────────────────────────
+entityAffinity  用户关注该实体    一般关注         不熟悉
+topicStrength   热门主题          稳定主题         新兴/冷门
+episodicEvidence 多次正向行为     少量行为         无/负向行为
+contentAffinity 历史喜欢同类      中性             跳过同类
+relationDensity 实体关系紧密     少量关联         独立实体
+signalBreadth   5+ 维度有信号     3-4 维           1-2 维
+
+最终置信度 = 6 维度的加权平均
+如果置信度 < 0.35 → 使用模板生成理由（fallback）
+```
+
+**实际场景：**
+
+```typescript
+// 场景：系统判断"为什么推荐这篇 Rust 文章"
+
+const signals = await generative.evaluateConfidence(
+  content,
+  userEntities,
+  recentActions
+);
+
+// 结果：
+// {
+//   entityAffinity: 0.85,    用户关注 Rust
+//   topicStrength: 0.72,     编程语言是稳定主题
+//   episodicEvidence: 0.60,  用户保存过 2 篇 Rust 文章
+//   contentAffinity: 0.55,   历史对技术文章中性偏好
+//   relationDensity: 0.45,   Rust 与系统编程相关
+//   signalBreadth: 0.83,     6 维中有 5 维有效
+// }
+
+// 置信度 = avg ≈ 0.67 > 0.35
+// → 使用 LLM 生成个性化推荐理由（personal + expert 双风格）
+// 如果用户是新用户，置信度可能 < 0.35
+// → fallback：使用模板 "根据你的兴趣推荐了这篇"
+```
+
+---
+
+## 🧪 检查清单（新增 v2.0）
+
+- [ ] 理解 BrowserReadingEvent 的 15 秒心跳机制
+- [ ] 能解释三种 AlgoMode 的区别（Off/Define/Adjust）
+- [ ] 知道 MemoryDiff 如何返回实体亲和度变化
+- [ ] 理解 SaveFolder + UserArticleMemory 的设计
+- [ ] 能解释 ConfidenceSignals 的 6 维评分标准
+- [ ] 知道置信度 < 0.35 时的 fallback 机制

@@ -2,7 +2,9 @@
 
 ## 🎯 你的学习现状
 
-你现在有了 **3 份深度学习文档**，共 **23 个核心问题**，每个都带有完整的代码示例、场景分析和应用案例。
+你现在有了 **3 份深度学习文档**，共 **30+ 个核心问题**，每个都带有完整的代码示例、场景分析和应用案例。
+
+> **v2.0 更新：** 本指南已根据项目新增功能扩展——覆盖浏览器扩展、生成式记忆置信度评估、算法控制面板、探索模式、MemoryDiff、7 维评分公式、用户记忆、主题与国际化等新特性。
 
 ---
 
@@ -90,6 +92,10 @@ embedding[]       ─→ JSON (大数组)
 - SemanticMemory 的 4 个多索引
 - addEntity() 的去重机制
 - updateAffinity() 的边界保护 [0,1]
+- **记忆协调层 MemoryManager** — 三层记忆的统一入口
+- **生成式记忆 GenerativeMemory** — 双风格推荐理由 + 6 维置信度评估
+- **7 维评分公式** — 从 topicRelevance 到 explorationValue
+- **探索模式** — 8 新方向 + 2 贴合兴趣，打破信息茧房
 
 **核心概念图：**
 ```
@@ -104,10 +110,22 @@ SemanticMemory:
   typeIndex ──────────→ Type → Set<IDs> (On, 按类型)
   topics ─────────────→ ID → TopicCluster (O1)
 
+MemoryManager (协调层):
+  recordAction() ─────→ Episodic + Semantic 同步更新
+  scoreContent() ─────→ 7 维加权评分
+  ingestContent() ────→ 全量内容处理入口
+  generateRecommendations() → 生成推荐列表
+
+GenerativeMemory:
+  buildPrompt() ──────→ LLM 提示词组装
+  evaluateConfidence() → 6 维置信度评分
+  generateRecommendationReasons() → 双风格理由
+
 操作复杂度：
   addEntity → O1 去重 + On 索引更新
   getByContentId → O1 查索引 + On 映射
   updateAffinity → O1 查找 + 范围限制
+  scoreContent → O(n) 7 维加权计算
 ```
 
 **何时阅读：**
@@ -179,7 +197,7 @@ SemanticMemory:
 
 ---
 
-### 🔴 高级开发者路径 (6 小时)
+### 🔴 高级开发者路径 (8 小时)
 ```
 1. 完成中级开发者路径 (4 小时)
 
@@ -199,7 +217,12 @@ SemanticMemory:
    ├─ 修改 UserAction 的权重
    └─ 观察系统行为变化
 
-5. 准备进入 Phase 4 (20 分钟)
+5. **新增功能专题（v2.0）(90 分钟)**
+   ├─ 浏览器扩展：content.js + background.js (30 分钟)
+   ├─ 算法控制面板：Off / Define / Adjust (30 分钟)
+   └─ MemoryManager 协调层 + 评分公式 (30 分钟)
+
+6. 准备进入 Phase 4 (20 分钟)
    └─ 扫一眼 packages/pipeline/src/index.ts
 ```
 
@@ -241,6 +264,30 @@ SemanticMemory:
 - 查看 **phase1-datamodel.md** 中的问题 8
 - Recommendation 的双理由是什么？ (Q8)
 
+#### "新功能：浏览器扩展怎么工作？"
+→ 查看 **phase2-storage.md** 新问题 8
+- browser_event 表设计
+- 15 秒心跳检测、滚动深度追踪
+- content.js + background.js 的通信机制
+
+#### "新功能：算法控制面板的三个模式？"
+→ 查看 **phase3-memory.md** 新问题 7-8
+- Off / Define / Adjust 三种模式
+- 探索模式：8 新方向 + 2 贴合兴趣
+- OPENCLAUDE.md 用户偏好文件
+
+#### "新功能：推荐分数怎么算？"
+→ 查看 **phase3-memory.md** 新问题 9
+- 7 维评分公式权重分配
+- topicRelevance 0.25, memoryMatch 0.20, behaviorSignals 0.15...
+- 置信度评估：6 维信号评分
+
+#### "新功能：MemoryDiff 是什么？"
+→ 查看 **phase3-memory.md** 新问题 10
+- POST /api/actions 返回的增量结构
+- entityAffinityDelta 的变化追踪
+- 三档反馈的 AffinityDelta 映射
+
 ---
 
 ## 📊 学习进度追踪
@@ -273,8 +320,21 @@ SemanticMemory:
 - [ ] Q4: 多索引查询
 - [ ] Q5: 去重机制
 - [ ] Q6: 范围保护
+- [ ] **Q7: MemoryManager 协调层**
+- [ ] **Q8: GenerativeMemory 双风格理由**
+- [ ] **Q9: 7 维评分公式**
+- [ ] **Q10: 探索模式（8+2）**
 
-**进度：** ___ / 23 核心问题掌握
+### Phase 4: 新增功能（v2.0）
+- [ ] **Q1: 浏览器扩展数据流**
+- [ ] **Q2: 算法控制 Off/Define/Adjust**
+- [ ] **Q3: MemoryDiff 增量结构**
+- [ ] **Q4: 置信度评估 6 维信号**
+- [ ] **Q5: 用户记忆（收藏夹 + 浏览历史）**
+- [ ] **Q6: 主题与国际化**
+- [ ] **Q7: OPENCLAUDE.md 偏好文件**
+
+**进度：** ___ / 30+ 核心问题掌握
 
 ---
 
@@ -284,25 +344,39 @@ SemanticMemory:
 Step 1️⃣: shared/types/
   ├─ memory.ts (理解三层记忆的类型)
   ├─ content.ts (理解 ContentItem)
-  └─ pipeline.ts (理解流水线阶段)
+  ├─ pipeline.ts (理解流水线阶段)
+  ├─ browser.ts (理解浏览器事件类型) ← v2.0
+  ├─ user-memory.ts (理解用户记忆类型) ← v2.0
+  └─ usage.ts (理解 LLM 用量) ← v2.0
 
 Step 2️⃣: packages/memory/src/
+  ├─ manager.ts (理解 MemoryManager 协调层) ← v2.0
   ├─ episodic.ts (理解行为记录)
   ├─ semantic.ts (理解知识图谱)
-  └─ generative.ts (理解推荐理由生成)
+  └─ generative.ts (理解推荐理由生成 + 置信度评估) ← v2.0 增强
 
 Step 3️⃣: packages/storage/src/
   ├─ index.ts (理解 IStorage 接口)
-  └─ sqlite-storage.ts (理解实现细节)
+  └─ sqlite-storage.ts (理解实现细节 + 新表 browser_event/user_articles)
 
-Step 4️⃣: packages/pipeline/src/
+Step 4️⃣: 新增功能代码 ← v2.0
+  ├─ browser-extension/ (Chrome MV3 扩展)
+  ├─ packages/web/server/recommendation-ranking.ts (推荐排序)
+  ├─ packages/web/server/routes/browser-events.ts (浏览器事件 API)
+  ├─ packages/web/server/routes/actions.ts (MemoryDiff 返回)
+  └─ packages/web/server/routes/user-memory.ts (用户记忆 API)
+
+Step 5️⃣: packages/pipeline/src/
   ├─ index.ts (理解流水线编排)
   └─ 各个阶段的实现
 
-Step 5️⃣: packages/web/src/ + packages/web/routes/
+Step 6️⃣: packages/web/src/ + packages/web/server/
   ├─ App.tsx (理解状态管理)
-  ├─ MemoryPage.tsx (理解 UI)
-  └─ routes/*.ts (理解 API)
+  ├─ pages/FeedPage.tsx (Feed 三视图：Briefing/Fit/Explore)
+  ├─ pages/MemoryPage.tsx (用户模式/开发者模式)
+  ├─ pages/ControlPage.tsx (算法控制面板) ← v2.0
+  ├─ components/ThemePicker.tsx (主题切换) ← v2.0
+  └─ server/routes/*.ts (理解所有 API)
 ```
 
 ---

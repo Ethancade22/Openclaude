@@ -659,9 +659,204 @@ async saveContents(items: ContentItem[]): Promise<void> {
 
 ---
 
-## 🔗 下一步
+## 🆕 新增表结构（v2.0）
 
-现在准备好进入第三阶段：三层记忆系统的实现
-1. 查看 `packages/memory/src/episodic.ts` 的完整实现
-2. 查看 `packages/memory/src/semantic.ts` 的知识图谱
-3. 进入第三阶段：三层记忆系统
+### 问题 8: browser_event 表如何设计以支持被动阅读追踪？
+
+**代码位置：** `packages/storage/src/sqlite-storage.ts`
+
+**答案：**
+
+```typescript
+// 表创建 SQL（简化）
+await db.exec(`
+  CREATE TABLE IF NOT EXISTS browser_event (
+    id TEXT PRIMARY KEY,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    referrer TEXT,
+    active_time_ms INTEGER NOT NULL DEFAULT 0,
+    scroll_depth REAL NOT NULL DEFAULT 0,
+    scroll_max_depth REAL NOT NULL DEFAULT 0,
+    event_type TEXT NOT NULL DEFAULT 'heartbeat',
+    session_id TEXT NOT NULL,
+    browser TEXT,
+    os TEXT,
+    device_type TEXT,
+    page_load_time INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX idx_browser_event_url ON browser_event(url);
+  CREATE INDEX idx_browser_event_session ON browser_event(session_id);
+  CREATE INDEX idx_browser_event_created ON browser_event(created_at);
+`);
+```
+
+**为什么这样设计？**
+
+```
+字段设计权衡：
+
+active_time_ms（整型，毫秒）
+  ✓ 方便聚合：SUM(active_time_ms) 计算总阅读时长
+  ✓ 精度：对 15 秒心跳来说，毫秒级精度足够
+  ✗ 缺点：需要除 1000 才能得到秒
+
+scroll_depth（REAL，百分比）
+  ✓ 0-100 的百分比范围
+  ✓ 可计算平均、最大滚动深度
+  ✗ 注意：用户在页面底部 = 100，但不代表读完了
+
+event_type（TEXT，非 ENUM）
+  ✓ 未来可以扩展新事件类型
+  ✓ SQLite 没有原生 ENUM，用 TEXT + 应用层校验
+  ✗ 缺点：无法在数据库层面约束值
+
+性能查询：
+  SELECT 
+    url,
+    title,
+    SUM(active_time_ms) as total_active_time,
+    MAX(scroll_max_depth) as max_scroll_depth,
+    COUNT(*) as heartbeat_count
+  FROM browser_event
+  WHERE created_at > datetime('now', '-7 days')
+  GROUP BY url
+  ORDER BY total_active_time DESC;
+```
+
+---
+
+### 问题 9: user_articles 表如何管理用户的收藏和阅读历史？
+
+**代码位置：** `packages/storage/src/sqlite-storage.ts`
+
+**答案：**
+
+```typescript
+// 保存文件夹表
+await db.exec(`
+  CREATE TABLE IF NOT EXISTS save_folder (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+// 用户文章记忆表
+await db.exec(`
+  CREATE TABLE IF NOT EXISTS user_articles (
+    id TEXT PRIMARY KEY,
+    content_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    saved_at TEXT NOT NULL DEFAULT (datetime('now')),
+    folder_id TEXT,
+    tags TEXT DEFAULT '[]',       -- JSON 数组
+    notes TEXT,
+    read_count INTEGER DEFAULT 1,
+    last_read_at TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (folder_id) REFERENCES save_folder(id)
+  );
+
+  CREATE INDEX idx_user_articles_content_id ON user_articles(content_id);
+  CREATE INDEX idx_user_articles_folder ON user_articles(folder_id);
+  CREATE INDEX idx_user_articles_saved_at ON user_articles(saved_at);
+`);
+```
+
+**设计要点：**
+
+```
+tags 字段使用 JSON 数组存储：
+  原因：支持灵活多标签，避免多对多关联表
+  查询技巧：使用 json_each() 函数
+    例：SELECT * FROM user_articles 
+        WHERE EXISTS (
+          SELECT 1 FROM json_each(tags) 
+          WHERE value = 'AI'
+        );
+
+FOREIGN KEY 的使用：
+  folder_id → save_folder(id)
+  好处：删除文件夹时级联处理
+  注意：folder_id 允许 NULL（未归类的文章）
+
+read_count 的更新策略：
+  每次用户打开文章时 read_count += 1
+  不是从 browser_event 表聚合
+  → 确保即使没有浏览器扩展也能计数
+```
+
+---
+
+### 问题 10: llm_usage 表为何重要？
+
+**代码位置：** `packages/storage/src/sqlite-storage.ts`
+
+**答案：**
+
+```typescript
+await db.exec(`
+  CREATE TABLE IF NOT EXISTS llm_usage (
+    id TEXT PRIMARY KEY,
+    model TEXT NOT NULL,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    cost REAL NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    operation TEXT NOT NULL,
+    timestamp TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX idx_llm_usage_operation ON llm_usage(operation);
+  CREATE INDEX idx_llm_usage_timestamp ON llm_usage(timestamp);
+`);
+```
+
+**为什么需要记录 LLM 用量？**
+
+```
+1. 成本控制
+   - 每次 LLM 调用都记录 token 数和费用
+   - 可以按 operation 汇总：推荐理由生成、总结、摘要等
+   - 帮助识别最耗成本的环节
+
+2. 性能监控
+   - duration_ms 记录每次调用的耗时
+   - 可以追踪 API 响应时间变化
+   - 定位慢操作进行优化
+
+3. 用量分析
+   - 统计每天的 LLM 调用次数
+   - 分析用户活跃度和系统负载的关系
+   - 为容量规划提供数据
+
+示例查询：
+  -- 按操作类型汇总成本
+  SELECT 
+    operation,
+    COUNT(*) as calls,
+    SUM(total_tokens) as total_tokens,
+    SUM(cost) as total_cost
+  FROM llm_usage
+  WHERE timestamp > datetime('now', '-7 days')
+  GROUP BY operation
+  ORDER BY total_cost DESC;
+```
+
+---
+
+## 🧪 检查清单（新增 v2.0）
+
+- [ ] 理解 browser_event 表的字段设计原理
+- [ ] 能写出按 URL 聚合阅读时长的 SQL
+- [ ] 理解 tags 字段用 JSON 存储的原因
+- [ ] 知道 llm_usage 表如何帮助成本控制
+- [ ] 能设计 save_folder 和 user_articles 的 JOIN 查询
