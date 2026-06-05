@@ -24,6 +24,7 @@ interface ControlPageProps {
   contents: Map<string, ContentItem>;
   onRunPipeline: (options: PipelineRunOptions) => void;
   onRunMock: () => void;
+  onRunBackfill: () => void;
   onCreatePlan: (options: PipelineRunOptions) => void;
   onRunPlan: () => void;
   onClearMemory: () => void;
@@ -46,6 +47,7 @@ export default function ControlPage({
   contents,
   onRunPipeline,
   onRunMock,
+  onRunBackfill,
   onCreatePlan,
   onRunPlan,
   onClearMemory,
@@ -81,7 +83,7 @@ export default function ControlPage({
         ]}
       />
 
-      <RunOptionsPanel loading={loading} onRun={onRunPipeline} onRunMock={onRunMock} />
+      <RunOptionsPanel loading={loading} onRun={onRunPipeline} onRunMock={onRunMock} onBackfill={onRunBackfill} />
 
       <AlgorithmControlPanel
         preferences={algorithmPreferences}
@@ -170,12 +172,15 @@ export default function ControlPage({
                 {runtimeStatus.storage.path}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:min-w-[440px]">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[520px]">
               <StorageCount label={t('metric.content')} value={runtimeStatus.storage.counts.content} />
               <StorageCount label={t('metric.recommended')} value={runtimeStatus.storage.counts.recommendations} />
               <StorageCount label={t('metric.episodic')} value={runtimeStatus.storage.counts.episodic} />
               <StorageCount label={t('metric.entities')} value={runtimeStatus.storage.counts.semanticEntities} />
               <StorageCount label={t('metric.topics')} value={runtimeStatus.storage.counts.topics} />
+              <StorageCount label={t('metric.browserEvents')} value={runtimeStatus.storage.counts.browserEvents} />
+              <StorageCount label={t('metric.userArticles')} value={runtimeStatus.storage.counts.userArticles} />
+              <StorageCount label={t('metric.llmUsage')} value={runtimeStatus.storage.counts.llmUsage} />
             </div>
           </div>
         </section>

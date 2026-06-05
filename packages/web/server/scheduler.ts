@@ -45,11 +45,13 @@ export function startScheduledAIHOTSync(
     try {
       const sourcePreferences = await state.storage.listContentSources();
       const algorithmPreferences = await loadAlgorithmPreferences(state.storage);
+      const getExistingUrls = (urls: string[]) => state.storage.getExistingUrls(urls);
       const result = await state.pipeline.runFromAIHOT({
         mode: options.mode,
         take: options.take,
         sourcePreferences,
         algorithmPreferences,
+        getExistingUrls,
       });
 
       await persistPipelineResult(state, result);

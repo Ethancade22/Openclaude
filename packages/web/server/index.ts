@@ -27,6 +27,9 @@ import sourceRoutes from './routes/sources.js';
 import pluginRoutes from './routes/plugins.js';
 import algorithmRoutes from './routes/algorithm.js';
 import preferenceRoutes from './routes/preferences.js';
+import browserEventRoutes from './routes/browser-events.js';
+import userMemoryRoutes from './routes/user-memory.js';
+import aihotDailyRoutes from './routes/aihot-daily.js';
 
 const app = new Hono();
 
@@ -79,6 +82,9 @@ app.route('/api/sources', sourceRoutes(state));
 app.route('/api/plugins', pluginRoutes(state));
 app.route('/api/algorithm', algorithmRoutes(state));
 app.route('/api/preferences', preferenceRoutes({ rootDir: projectRoot }));
+app.route('/api/browser-events', browserEventRoutes({ storage: state.storage, memory: state.memory }));
+app.route('/api/user-memory', userMemoryRoutes(state));
+app.route('/api/aihot', aihotDailyRoutes());
 
 const aihotConfig = config.sources.aihot ?? {
   enabled: true,
@@ -94,12 +100,15 @@ startScheduledAIHOTSync(state, {
 
 app.get('/api/runtime/status', async (c) => {
   const llm = config.memory.generative;
-  const [contentCount, episodicCount, semanticEntityCount, topicCount, recommendations] = await Promise.all([
+  const [contentCount, episodicCount, semanticEntityCount, topicCount, recommendations, browserEvents, userArticles, llmUsage] = await Promise.all([
     storage.getContentCount(),
     storage.getEpisodicCount(),
     storage.getEntityCount(),
     storage.listTopics().then((topics) => topics.length),
     storage.getRecommendations(1000),
+    storage.listBrowserEvents(1000),
+    storage.listUserArticles({ limit: 1000 }),
+    storage.listLLMUsage(1000),
   ]);
 
   return c.json({
@@ -120,6 +129,9 @@ app.get('/api/runtime/status', async (c) => {
         semanticEntities: semanticEntityCount,
         topics: topicCount,
         recommendations: recommendations.length,
+        browserEvents: browserEvents.length,
+        userArticles: userArticles.length,
+        llmUsage: llmUsage.length,
       },
     },
   });

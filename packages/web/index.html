@@ -1,22 +1,31 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#020617" />
+  <meta name="theme-color" content="#f7efe2" />
   <title>OpenClaude - AI 资讯智能助手</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="mask-icon" href="/favicon.svg" color="#06b6d4" />
+  <link rel="icon" type="image/png" sizes="128x128" href="/openclaude-favicon.png?v=2" />
+  <link rel="shortcut icon" type="image/png" href="/openclaude-favicon.png?v=2" />
+  <link rel="apple-touch-icon" href="/openclaude-favicon.png?v=2" />
 </head>
 <body>
   <div id="root"></div>
   <script>
     (function () {
       try {
-        var theme = window.localStorage.getItem('openclaude.theme') || 'dark';
-        document.documentElement.classList.toggle('dark', theme !== 'light');
+        var theme = window.localStorage.getItem('openclaude.theme') || 'light';
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        var themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) {
+          themeColor.setAttribute('content', theme === 'dark' ? '#070c14' : '#f7efe2');
+        }
+        var accent = window.localStorage.getItem('openclaude.accent') || 'classic';
+        if (accent !== 'classic') {
+          document.documentElement.setAttribute('data-theme', accent);
+        }
       } catch (_) {
-        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('dark');
       }
     })();
   </script>

@@ -42,6 +42,8 @@ interface PipelineRunRequest {
 export default function pipelineRoutes(state: PipelineState): Hono {
   const router = new Hono();
 
+  const getExistingUrls = (urls: string[]) => state.storage.getExistingUrls(urls);
+
   router.post('/run', async (c) => {
     try {
       const body: PipelineRunRequest = await c.req.json<PipelineRunRequest>().catch(() => ({} as PipelineRunRequest));
@@ -65,12 +67,14 @@ export default function pipelineRoutes(state: PipelineState): Hono {
             syncChannels: body.syncChannels ?? true,
             sourcePreferences,
             algorithmPreferences,
+            getExistingUrls,
           });
 
       await persistPipelineResult(state, result);
       return c.json(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Pipeline run failed';
+      console.error('[pipeline/run] FAILED:', message);
       return c.json({ error: message }, 500);
     }
   });
@@ -115,6 +119,33 @@ export default function pipelineRoutes(state: PipelineState): Hono {
     const limit = Number(c.req.query('limit') ?? 20);
     const runs = await state.storage.listPipelineStats(Math.min(Math.max(limit, 1), 100));
     return c.json({ runs });
+  });
+
+  router.post('/backfill', async (c) => {
+    try {
+      const sourcePreferences = await state.storage.listContentSources();
+      const preferenceProfile = await loadUserPreferenceProfile(state.preferenceRootDir);
+      const algorithmPreferences = mergeAlgorithmPreferencesWithProfile(
+        await loadAlgorithmPreferences(state.storage),
+        preferenceProfile,
+      );
+      const result = await state.pipeline.runFromAIHOT({
+        mode: 'all',
+        fullSync: true,
+        pageSize: 100,
+        syncChannels: true,
+        sourcePreferences,
+        algorithmPreferences,
+        getExistingUrls,
+      });
+
+      await persistPipelineResult(state, result);
+      return c.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Backfill failed';
+      console.error('[pipeline/backfill] FAILED:', message);
+      return c.json({ error: message }, 500);
+    }
   });
 
   return router;
@@ -213,8 +244,13 @@ export async function persistPipelineResult(
   state: PipelineState,
   result: { recommendations: Recommendation[]; stats: PipelineStats; items: ContentItem[]; channels?: AIHOTChannel[] },
 ): Promise<void> {
-  state.latestRecommendations = result.recommendations;
-  state.latestItems = result.items;
+  const existingRecIds = new Set(state.latestRecommendations.map((r) => r.id));
+  const newRecs = result.recommendations.filter((r) => !existingRecIds.has(r.id));
+  state.latestRecommendations = [...state.latestRecommendations, ...newRecs];
+
+  const existingItemIds = new Set(state.latestItems.map((i) => i.id));
+  const newItems = result.items.filter((i) => !existingItemIds.has(i.id));
+  state.latestItems = [...state.latestItems, ...newItems];
   await state.memory.persistContent(result.items);
   await state.memory.persistRecommendations(result.recommendations);
   await state.memory.persistSemanticState();

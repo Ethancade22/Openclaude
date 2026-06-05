@@ -6,6 +6,7 @@ import type {
   FeedbackRating,
   GenerativeInsight,
   AlgorithmPreferences,
+  MemoryDiff,
   PipelineStats,
   PipelineRunPlan,
   Recommendation,
@@ -13,6 +14,9 @@ import type {
   TopicCluster,
   UserPreferenceProfile,
   UserFeedback,
+  UserArticleSaveRequest,
+  UserFeedView,
+  UserMemoryResponse,
 } from '@openclaude/shared';
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -72,6 +76,10 @@ export function runMockPipeline(): Promise<PipelineRunResult> {
   return request<PipelineRunResult>('/api/pipeline/run-mock', { method: 'POST' });
 }
 
+export function backfillPipeline(): Promise<PipelineRunResult> {
+  return request<PipelineRunResult>('/api/pipeline/backfill', { method: 'POST' });
+}
+
 export function getAlgorithmPreferences(): Promise<AlgorithmPreferences> {
   return request<AlgorithmPreferences>('/api/algorithm');
 }
@@ -111,8 +119,8 @@ export interface RecommendationsResponse {
   contents?: ContentItem[];
 }
 
-export function getRecommendations(includeContent = true): Promise<RecommendationsResponse> {
-  return request<RecommendationsResponse>(`/api/recommendations?includeContent=${includeContent ? 'true' : 'false'}`);
+export function getRecommendations(includeContent = true, view: UserFeedView = 'briefing'): Promise<RecommendationsResponse> {
+  return request<RecommendationsResponse>(`/api/recommendations?includeContent=${includeContent ? 'true' : 'false'}&view=${view}`);
 }
 
 export interface EvidenceResponse {
@@ -133,18 +141,33 @@ export function toggleStyle(id: string): Promise<Recommendation> {
   return request<Recommendation>(`/api/recommendations/${id}/toggle`, { method: 'POST' });
 }
 
+export interface ActionContentDraft {
+  title: string;
+  url: string;
+  sourceId: string;
+  sourceName: string;
+  summary?: string;
+  publishedAt?: string;
+  categories?: string[];
+}
+
 export interface ActionPayload {
-  recommendationId: string;
-  contentId: string;
-  action?: 'save' | 'dismiss' | 'click';
+  recommendationId?: string;
+  contentId?: string;
+  contentDraft?: ActionContentDraft;
+  action?: 'save' | 'dismiss' | 'click' | 'view';
   rating?: FeedbackRating;
   dismissReason?: DismissReason;
   comment?: string;
+  readDurationSec?: number;
 }
+
+export type ActionTarget = Pick<ActionPayload, 'recommendationId' | 'contentId' | 'contentDraft'>;
 
 export interface ActionResult {
   feedback: UserFeedback | null;
   memoryWriteResult?: { count: number; sideEffects: string[] };
+  memoryDiff?: MemoryDiff;
 }
 
 export function recordAction(data: ActionPayload): Promise<ActionResult> {
@@ -242,6 +265,17 @@ export function getMemoryGraph(): Promise<{ nodes: MemoryGraphNode[]; edges: Mem
   return request<{ nodes: MemoryGraphNode[]; edges: MemoryGraphEdge[] }>('/api/memory/graph');
 }
 
+export function getUserMemory(limit = 100): Promise<UserMemoryResponse> {
+  return request<UserMemoryResponse>(`/api/user-memory?limit=${limit}`);
+}
+
+export function saveUserArticle(data: UserArticleSaveRequest): Promise<{ article: UserMemoryResponse['articles'][number] }> {
+  return request<{ article: UserMemoryResponse['articles'][number] }>('/api/user-memory/save', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 export function clearMemory(): Promise<{ success: boolean; message: string }> {
   return request('/api/memory', { method: 'DELETE' });
 }
@@ -304,10 +338,88 @@ export interface RuntimeStatus {
       semanticEntities: number;
       topics: number;
       recommendations: number;
+      browserEvents: number;
+      userArticles: number;
+      llmUsage: number;
     };
   };
 }
 
 export function getRuntimeStatus(): Promise<RuntimeStatus> {
   return request<RuntimeStatus>('/api/runtime/status');
+}
+
+// --- AIHOT Daily & Search ---
+
+export interface AIHOTDailyItem {
+  title: string;
+  summary: string;
+  sourceUrl: string;
+  sourceName: string;
+}
+
+export interface AIHOTDailySection {
+  label: string;
+  items: AIHOTDailyItem[];
+}
+
+export interface AIHOTFlash {
+  title: string;
+  sourceName: string;
+  sourceUrl: string;
+  publishedAt: string;
+}
+
+export interface AIHOTDailyResponse {
+  date: string;
+  generatedAt: string;
+  windowStart: string;
+  windowEnd: string;
+  lead: { title: string; leadParagraph: string } | null;
+  sections: AIHOTDailySection[];
+  flashes: AIHOTFlash[];
+}
+
+export interface AIHOTDailyArchiveItem {
+  date: string;
+  generatedAt: string;
+  leadTitle: string;
+}
+
+export interface AIHOTDailiesResponse {
+  count: number;
+  items: AIHOTDailyArchiveItem[];
+}
+
+export interface AIHOTSearchItem {
+  id: string;
+  title: string;
+  title_en: string | null;
+  url: string;
+  source: string;
+  publishedAt: string | null;
+  summary: string | null;
+  category: string | null;
+}
+
+export interface AIHOTSearchResponse {
+  count: number;
+  hasNext: boolean;
+  nextCursor: string | null;
+  items: AIHOTSearchItem[];
+}
+
+export function getAIHOTDaily(date?: string): Promise<AIHOTDailyResponse> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  return request<AIHOTDailyResponse>(`/api/aihot/daily${qs}`);
+}
+
+export function getAIHOTDailies(take = 14): Promise<AIHOTDailiesResponse> {
+  return request<AIHOTDailiesResponse>(`/api/aihot/dailies?take=${take}`);
+}
+
+export function searchAIHOT(query: string, category?: string, take = 30): Promise<AIHOTSearchResponse> {
+  const qs = new URLSearchParams({ q: query, take: String(take) });
+  if (category) qs.set('category', category);
+  return request<AIHOTSearchResponse>(`/api/aihot/search?${qs}`);
 }

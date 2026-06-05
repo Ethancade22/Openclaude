@@ -1,4 +1,4 @@
-import { ListFilter, PauseCircle, Save, SlidersHorizontal } from 'lucide-react';
+import { Compass, ListFilter, PauseCircle, Save, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { AlgorithmMode, AlgorithmPreferences } from '@openclaude/shared';
 import { useI18n } from '../i18n-context';
@@ -32,6 +32,7 @@ export default function AlgorithmControlPanel({
   const [freshnessWindowHours, setFreshnessWindowHours] = useState(String(preferences.freshnessWindowHours));
   const [staleScoreThreshold, setStaleScoreThreshold] = useState(String(preferences.staleScoreThreshold));
   const [maxStalePerRun, setMaxStalePerRun] = useState(String(preferences.maxStalePerRun));
+  const [explorationRatio, setExplorationRatio] = useState(String(preferences.explorationRatio));
 
   useEffect(() => {
     setMode(preferences.mode);
@@ -40,6 +41,7 @@ export default function AlgorithmControlPanel({
     setFreshnessWindowHours(String(preferences.freshnessWindowHours));
     setStaleScoreThreshold(String(preferences.staleScoreThreshold));
     setMaxStalePerRun(String(preferences.maxStalePerRun));
+    setExplorationRatio(String(preferences.explorationRatio));
   }, [preferences]);
 
   const draft = useMemo<AlgorithmPreferences>(() => ({
@@ -49,12 +51,15 @@ export default function AlgorithmControlPanel({
     maxStalePerRun: numericDraft(maxStalePerRun, preferences.maxStalePerRun),
     focusKeywords: splitKeywords(focusKeywords),
     excludeKeywords: splitKeywords(excludeKeywords),
+    explorationRatio: numericDraft(explorationRatio, preferences.explorationRatio),
   }), [
     excludeKeywords,
+    explorationRatio,
     focusKeywords,
     freshnessWindowHours,
     maxStalePerRun,
     mode,
+    preferences.explorationRatio,
     preferences.freshnessWindowHours,
     preferences.maxStalePerRun,
     preferences.staleScoreThreshold,
@@ -145,6 +150,26 @@ export default function AlgorithmControlPanel({
             onChange={(event): void => setMaxStalePerRun(event.target.value)}
             disabled={mode === 'off'}
             className="rounded-md border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100 outline-none focus:border-cyan-500 disabled:opacity-50"
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 flex items-center gap-3 rounded-lg border border-gray-800 bg-gray-950 p-3">
+        <Compass className="h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
+        <label className="flex flex-1 flex-col gap-1.5 text-xs text-gray-400">
+          <div className="flex items-center justify-between">
+            <span>{t('algorithm.exploration')}</span>
+            <span className="text-cyan-100">{Math.round(draft.explorationRatio * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={draft.explorationRatio}
+            onChange={(event): void => setExplorationRatio(event.target.value)}
+            disabled={mode === 'off'}
+            className="w-full accent-cyan-400 disabled:opacity-50"
           />
         </label>
       </div>

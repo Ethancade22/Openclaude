@@ -86,6 +86,26 @@ function createState() {
       setConfig: vi.fn(async (key: string, value: string) => {
         config.set(key, value);
       }),
+      saveEpisodicEntry: vi.fn(async () => {}),
+    },
+    memory: {
+      episodic: {
+        write: vi.fn(() => ({
+          id: 'test-episodic-id',
+          contentId: '__preference_change__',
+          action: 'annotate',
+          context: { timeOfDay: 'morning', dayType: 'weekday', timestamp: new Date().toISOString() },
+          annotation: 'focus_keywords_changed',
+          triggerSource: 'manual',
+          sourceTrace: {},
+        })),
+      },
+      semantic: {
+        getEntityByName: vi.fn(() => undefined),
+      },
+      autoDiscoverTopics: vi.fn(),
+      generateBatchInsightsAsync: vi.fn(async () => []),
+      persistSemanticState: vi.fn(async () => {}),
     },
   };
 }

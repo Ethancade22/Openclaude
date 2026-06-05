@@ -5,7 +5,14 @@ import type { IStorage } from '@openclaude/storage';
 import type {
   ContentItem,
   Recommendation,
+  UserFeedView,
 } from '@openclaude/shared';
+import { loadAlgorithmPreferences } from './algorithm.js';
+import {
+  buildEntityAffinityMap,
+  filterAndSortRecommendationsForView,
+  normalizeFeedView,
+} from '../recommendation-ranking.js';
 
 export interface RecommendationState {
   memory: MemoryManager;
@@ -20,15 +27,15 @@ export default function recommendationRoutes(state: RecommendationState): Hono {
 
   router.get('/', async (c) => {
     const includeContent = c.req.query('includeContent') === 'true';
-    const recommendations = state.latestRecommendations.length > 0
-      ? state.latestRecommendations
-      : await state.storage.getRecommendations(50).catch(() => []);
+    const view = normalizeFeedView(c.req.query('view'));
+    const baseRecommendations = await state.storage.getRecommendations(200).catch(() => []);
+    const contents = await hydrateContents(state, baseRecommendations);
+    const recommendations = await rankRecommendationsForView(state, baseRecommendations, contents, view);
 
     if (!includeContent) {
       return c.json({ recommendations });
     }
 
-    const contents = await hydrateContents(state, recommendations);
     return c.json({ recommendations, contents });
   });
 
@@ -74,6 +81,33 @@ export default function recommendationRoutes(state: RecommendationState): Hono {
   });
 
   return router;
+}
+
+async function rankRecommendationsForView(
+  state: RecommendationState,
+  recommendations: Recommendation[],
+  contents: ContentItem[],
+  view: UserFeedView,
+): Promise<Recommendation[]> {
+  if (recommendations.length === 0) return [];
+  const contentById = new Map(contents.map((item) => [item.id, item]));
+  const userArticles = await state.storage.listUserArticles({ limit: 500 }).catch(() => []);
+  const visitedUrls = new Set(userArticles.map((a) => a.url));
+
+  // 从 config 表读取 AlgorithmPreferences（和 Control 页面共享同一份数据）
+  const preferences = await loadAlgorithmPreferences(state.storage);
+
+  // 构建实体亲和度映射（explore 排序需要）
+  const entityAffinities = buildEntityAffinityMap(state.memory.semantic.export().entities);
+
+  return filterAndSortRecommendationsForView({
+    recommendations,
+    contents: contentById,
+    view,
+    preferences,
+    visitedUrls,
+    entityAffinities,
+  });
 }
 
 async function hydrateContents(

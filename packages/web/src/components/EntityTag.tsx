@@ -1,9 +1,19 @@
 import type { SemanticEntity } from '@openclaude/shared';
 import { useI18n } from '../i18n-context';
+import type { MessageKey } from '../i18n';
 
 interface EntityTagProps {
   entity: SemanticEntity;
 }
+
+const typeLabelKey: Record<SemanticEntity['type'], MessageKey> = {
+  person: 'entity.type.person',
+  org: 'entity.type.org',
+  tech: 'entity.type.tech',
+  event: 'entity.type.event',
+  concept: 'entity.type.concept',
+  location: 'entity.type.location',
+};
 
 const typeStyles: Record<SemanticEntity['type'], {
   border: string;
@@ -62,7 +72,7 @@ export default function EntityTag({ entity }: EntityTagProps): JSX.Element {
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-sm font-semibold text-white">{entity.name}</span>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${style.badge}`}>
-          {entity.type}
+          {t(typeLabelKey[entity.type])}
         </span>
       </div>
 

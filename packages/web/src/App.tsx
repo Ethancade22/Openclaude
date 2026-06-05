@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_ALGORITHM_PREFERENCES } from '@openclaude/shared';
 import type {
   AlgorithmPreferences,
@@ -9,16 +9,20 @@ import type {
   EpisodicEntry,
   FeedbackRating,
   GenerativeInsight,
+  MemoryDiff,
   PipelineRunPlan,
   PipelineStats,
   Recommendation,
   SemanticEntity,
   TopicCluster,
+  UserArticleSaveRequest,
+  UserFeedView,
+  UserMemoryResponse,
   UserPreferenceProfile,
 } from '@openclaude/shared';
 import * as api from './api';
 import { parseSlashCommand, SLASH_COMMAND_HELP } from './command-parser';
-import Layout from './components/Layout';
+import Layout, { type FeedbackToast } from './components/Layout';
 import SlashCommandBar from './components/SlashCommandBar';
 import { useI18n } from './i18n-context';
 import ControlPage from './pages/ControlPage';
@@ -26,16 +30,14 @@ import FeedPage from './pages/FeedPage';
 import MemoryPage from './pages/MemoryPage';
 
 type Page = 'feed' | 'memory' | 'control';
-
-interface FeedbackToast {
-  message: string;
-  type: 'success' | 'error' | 'info';
-}
+type FeedActionTarget = api.ActionTarget;
 
 export default function App(): JSX.Element {
   const { t } = useI18n();
   const [currentPage, setCurrentPage] = useState<Page>('feed');
+  const [developerMode, setDeveloperMode] = useState(false);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [feedView, setFeedView] = useState<UserFeedView>('briefing');
   const [contents, setContents] = useState<Map<string, ContentItem>>(new Map());
   const [pipelineStats, setPipelineStats] = useState<PipelineStats | null>(null);
   const [memoryStats, setMemoryStats] = useState<api.MemoryStatsResponse | null>(null);
@@ -48,16 +50,31 @@ export default function App(): JSX.Element {
   const [sources, setSources] = useState<ContentSource[]>([]);
   const [plugins, setPlugins] = useState<api.PluginInfo[]>([]);
   const [runtimeStatus, setRuntimeStatus] = useState<api.RuntimeStatus | null>(null);
+  const [userMemory, setUserMemory] = useState<UserMemoryResponse | null>(null);
   const [algorithmPreferences, setAlgorithmPreferences] = useState<AlgorithmPreferences>(DEFAULT_ALGORITHM_PREFERENCES);
   const [preferenceProfile, setPreferenceProfile] = useState<UserPreferenceProfile | null>(null);
   const [pipelinePlan, setPipelinePlan] = useState<PipelineRunPlan | null>(null);
   const [commandResult, setCommandResult] = useState<CommandExecutionResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackToast | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
 
-  const showFeedback = useCallback((message: string, type: FeedbackToast['type'] = 'info'): void => {
-    setFeedback({ message, type });
-    window.setTimeout(() => setFeedback(null), 3500);
+  const showFeedback = useCallback((next: string | FeedbackToast, type: FeedbackToast['type'] = 'info'): void => {
+    const toast = typeof next === 'string' ? { message: next, type } : next;
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    setFeedback(toast);
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setFeedback(null);
+      feedbackTimerRef.current = null;
+    }, toast.durationMs ?? (toast.memoryDiff?.changes?.length ? 6500 : 3500));
+  }, []);
+
+  useEffect(() => () => {
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
   }, []);
 
   const mergeContents = useCallback((items: ContentItem[]): void => {
@@ -69,7 +86,7 @@ export default function App(): JSX.Element {
   }, []);
 
   const refreshMemoryData = useCallback(async (): Promise<void> => {
-    const [memRes, topicsRes, entitiesRes, actionsRes, insightsRes, graphRes, sourcesRes, pluginsRes] = await Promise.allSettled([
+    const [memRes, topicsRes, entitiesRes, actionsRes, insightsRes, graphRes, sourcesRes, pluginsRes, userMemoryRes] = await Promise.allSettled([
       api.getMemoryStats(),
       api.getTopics(),
       api.getEntities({ limit: 60 }),
@@ -78,6 +95,7 @@ export default function App(): JSX.Element {
       api.getMemoryGraph(),
       api.getSources(),
       api.getPlugins(),
+      api.getUserMemory(120),
     ]);
 
     if (memRes.status === 'fulfilled') setMemoryStats(memRes.value);
@@ -91,12 +109,13 @@ export default function App(): JSX.Element {
     if (graphRes.status === 'fulfilled') setGraph(graphRes.value);
     if (sourcesRes.status === 'fulfilled') setSources(sourcesRes.value.sources);
     if (pluginsRes.status === 'fulfilled') setPlugins(pluginsRes.value.plugins);
+    if (userMemoryRes.status === 'fulfilled') setUserMemory(userMemoryRes.value);
   }, []);
 
-  const loadAllData = useCallback(async (): Promise<void> => {
+  const loadAllData = useCallback(async (view: UserFeedView): Promise<void> => {
     try {
       const [recsRes, statsRes, runtimeRes, algorithmRes, preferenceRes] = await Promise.allSettled([
-        api.getRecommendations(true),
+        api.getRecommendations(true, view),
         api.getPipelineStats(),
         api.getRuntimeStatus(),
         api.getAlgorithmPreferences(),
@@ -118,16 +137,25 @@ export default function App(): JSX.Element {
   }, [mergeContents, refreshMemoryData, showFeedback, t]);
 
   useEffect(() => {
-    void loadAllData();
-  }, [loadAllData]);
+    setLoading(true);
+    void loadAllData(feedView).finally(() => setLoading(false));
+  }, [feedView, loadAllData]);
+
+  useEffect(() => {
+    if (!developerMode && currentPage === 'control') {
+      setCurrentPage('feed');
+    }
+  }, [currentPage, developerMode]);
 
   const handleRunPipeline = useCallback(async (options: api.PipelineRunOptions): Promise<void> => {
     setLoading(true);
     try {
       const result = await api.runPipeline(options);
-      setRecommendations(result.recommendations);
       setPipelineStats(result.stats);
       mergeContents(result.items);
+      const ranked = await api.getRecommendations(true, feedView).catch(() => null);
+      setRecommendations(ranked?.recommendations ?? result.recommendations);
+      mergeContents(ranked?.contents ?? []);
       await refreshMemoryData();
       showFeedback(t('toast.pipelineComplete', {
         recs: result.recommendations.length,
@@ -139,15 +167,17 @@ export default function App(): JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, [mergeContents, refreshMemoryData, showFeedback, t]);
+  }, [feedView, mergeContents, refreshMemoryData, showFeedback, t]);
 
   const handleRunMock = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
       const result = await api.runMockPipeline();
-      setRecommendations(result.recommendations);
       setPipelineStats(result.stats);
       mergeContents(result.items);
+      const ranked = await api.getRecommendations(true, feedView).catch(() => null);
+      setRecommendations(ranked?.recommendations ?? result.recommendations);
+      mergeContents(ranked?.contents ?? []);
       await refreshMemoryData();
       showFeedback(t('toast.mockComplete', { recs: result.recommendations.length }), 'success');
       setCurrentPage('feed');
@@ -156,7 +186,29 @@ export default function App(): JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, [mergeContents, refreshMemoryData, showFeedback, t]);
+  }, [feedView, mergeContents, refreshMemoryData, showFeedback, t]);
+
+  const handleRunBackfill = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const result = await api.backfillPipeline();
+      setPipelineStats(result.stats);
+      mergeContents(result.items);
+      const ranked = await api.getRecommendations(true, feedView).catch(() => null);
+      setRecommendations(ranked?.recommendations ?? result.recommendations);
+      mergeContents(ranked?.contents ?? []);
+      await refreshMemoryData();
+      showFeedback(t('toast.backfillComplete', {
+        recs: result.recommendations.length,
+        items: result.items.length,
+      }), 'success');
+      setCurrentPage('feed');
+    } catch (err) {
+      showFeedback(t('toast.backfillFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [feedView, mergeContents, refreshMemoryData, showFeedback, t]);
 
   const handleCreatePipelinePlan = useCallback(async (options: api.PipelineRunOptions): Promise<void> => {
     setLoading(true);
@@ -184,29 +236,106 @@ export default function App(): JSX.Element {
   }, [handleRunMock, handleRunPipeline, pipelinePlan]);
 
   const handleFeedback = useCallback(async (
-    recommendationId: string,
-    contentId: string,
+    target: FeedActionTarget,
     rating: FeedbackRating,
     dismissReason?: DismissReason,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     try {
-      await api.recordAction({ recommendationId, contentId, rating, dismissReason });
-      setRecommendations((prev) => prev.map((rec) => rec.id === recommendationId ? { ...rec, hasFeedback: true } : rec));
+      const result = await api.recordAction({ ...target, rating, dismissReason });
+      if (target.recommendationId) {
+        setRecommendations((prev) => prev.map((rec) => rec.id === target.recommendationId ? { ...rec, hasFeedback: true } : rec));
+      }
       await refreshMemoryData();
-      showFeedback(rating === 'negative' ? t('toast.feedbackAdjusted') : t('toast.feedbackRecorded'), rating === 'negative' ? 'info' : 'success');
+      showFeedback({
+        message: rating === 'positive'
+          ? t('toast.moreLikeThis')
+          : rating === 'negative'
+            ? t('toast.lessLikeThis')
+            : t('toast.feedbackRecorded'),
+        type: rating === 'negative' ? 'info' : 'success',
+        memoryDiff: result.memoryDiff,
+      });
+      return true;
     } catch (err) {
       showFeedback(t('toast.feedbackFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
+      return false;
     }
   }, [refreshMemoryData, showFeedback, t]);
 
-  const handleOpen = useCallback(async (recommendationId: string, contentId: string): Promise<void> => {
+  const handleFeedViewChange = useCallback((view: UserFeedView): void => {
+    setFeedView(view);
+  }, []);
+
+  const handleSaveArticle = useCallback(async (target: FeedActionTarget, folder: string): Promise<boolean> => {
+    const article = resolveActionTargetArticle(target, contents);
+    if (!article) return false;
     try {
-      await api.recordAction({ recommendationId, contentId, action: 'click' });
+      const previousFolder = userMemory?.articles.find((entry) => entry.url === article.url)?.savedCategory;
+      await Promise.all([
+        api.recordAction({ ...target, action: 'save' }),
+        api.saveUserArticle(toActionTargetSaveRequest(article, folder)),
+      ]);
+      await refreshMemoryData();
+      showFeedback({
+        message: t('toast.savedTo', { folder }),
+        type: 'success',
+        memoryDiff: buildArticleMemoryDiff('save', article.title, folder, previousFolder),
+      });
+      return true;
+    } catch (err) {
+      showFeedback(t('toast.feedbackFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
+      return false;
+    }
+  }, [contents, refreshMemoryData, showFeedback, t, userMemory]);
+
+  const handleUnsaveArticle = useCallback(async (url: string): Promise<void> => {
+    try {
+      const previousArticle = userMemory?.articles.find((article) => article.url === url);
+      await api.saveUserArticle({ url, saved: false });
+      await refreshMemoryData();
+      showFeedback({
+        message: t('toast.unsaved'),
+        type: 'info',
+        memoryDiff: buildArticleMemoryDiff('unsave', previousArticle?.title ?? url, undefined, previousArticle?.savedCategory),
+      });
+    } catch (err) {
+      showFeedback(t('toast.feedbackFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
+    }
+  }, [refreshMemoryData, showFeedback, t, userMemory]);
+
+  const handleMoveToFolder = useCallback(async (url: string, folder: string): Promise<void> => {
+    try {
+      const previousArticle = userMemory?.articles.find((article) => article.url === url);
+      await api.saveUserArticle({ url, saved: true, savedCategory: folder });
+      await refreshMemoryData();
+      showFeedback({
+        message: t('toast.movedTo', { folder }),
+        type: 'success',
+        memoryDiff: buildArticleMemoryDiff('move', previousArticle?.title ?? url, folder, previousArticle?.savedCategory),
+      });
+    } catch (err) {
+      showFeedback(t('toast.feedbackFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
+    }
+  }, [refreshMemoryData, showFeedback, t, userMemory]);
+
+  const handleOpen = useCallback(async (target: FeedActionTarget): Promise<void> => {
+    try {
+      await api.recordAction({ ...target, action: 'click' });
       await refreshMemoryData();
     } catch {
       // Opening the original article should not be blocked by analytics failure.
     }
   }, [refreshMemoryData]);
+
+  const handleLoadMoreFeedView = useCallback(async (view: UserFeedView): Promise<void> => {
+    if (view === 'fit') {
+      await handleRunPipeline({ source: 'aihot', mode: 'selected', take: 50 });
+      return;
+    }
+    if (view === 'explore') {
+      await handleRunPipeline({ source: 'aihot', mode: 'all', fullSync: false, pageSize: 50, maxPages: 1 });
+    }
+  }, [handleRunPipeline]);
 
   const handleToggleStyle = useCallback(async (id: string): Promise<void> => {
     try {
@@ -223,12 +352,12 @@ export default function App(): JSX.Element {
       setRecommendations([]);
       setContents(new Map());
       setPipelineStats(null);
-      await loadAllData();
+      await loadAllData(feedView);
       showFeedback(t('toast.memoryCleared'), 'success');
     } catch (err) {
       showFeedback(t('toast.clearFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
     }
-  }, [loadAllData, showFeedback, t]);
+  }, [feedView, loadAllData, showFeedback, t]);
 
   const handleSeedDemo = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -409,10 +538,18 @@ export default function App(): JSX.Element {
             recommendations={recommendations}
             contents={contents}
             loading={loading}
-            onFeedback={(...args): void => void handleFeedback(...args)}
-            onOpen={(...args): void => void handleOpen(...args)}
+            feedView={feedView}
+            onFeedViewChange={(view): void => void handleFeedViewChange(view)}
+            onFeedback={handleFeedback}
+            onSave={handleSaveArticle}
+            onOpen={handleOpen}
             onToggleStyle={(id): void => void handleToggleStyle(id)}
+            onLoadMoreView={handleLoadMoreFeedView}
             algorithmPreferences={algorithmPreferences}
+            developerMode={developerMode}
+            savedFolders={userMemory?.savedCategories ?? []}
+            savedUrls={userMemory?.savedArticles.map((article) => article.url) ?? []}
+            onNavigateToControl={(): void => setCurrentPage('control')}
           />
         );
       case 'memory':
@@ -425,9 +562,14 @@ export default function App(): JSX.Element {
             insights={insights}
             graph={graph}
             memoryStats={memoryStats}
+            developerMode={developerMode}
+            userMemory={userMemory}
+            preferenceProfile={preferenceProfile}
             onTopicChange={(...args): void => void handleTopicChange(...args)}
             onEntityChange={(...args): void => void handleEntityChange(...args)}
             onDeleteEntry={(id): void => void handleDeleteEntry(id)}
+            onUnsaveArticle={(url): void => void handleUnsaveArticle(url)}
+            onMoveToFolder={(...args): void => void handleMoveToFolder(...args)}
           />
         );
       case 'control':
@@ -444,6 +586,7 @@ export default function App(): JSX.Element {
             pipelinePlan={pipelinePlan}
             onRunPipeline={(options): void => void handleRunPipeline(options)}
             onRunMock={(): void => void handleRunMock()}
+            onRunBackfill={(): void => void handleRunBackfill()}
             onCreatePlan={(options): void => void handleCreatePipelinePlan(options)}
             onRunPlan={(): void => void handleRunPlannedPipeline()}
             onClearMemory={(): void => void handleClearMemory()}
@@ -462,13 +605,15 @@ export default function App(): JSX.Element {
       currentPage={currentPage}
       onPageChange={setCurrentPage}
       feedback={feedback}
-      commandBar={(
+      developerMode={developerMode}
+      onDeveloperModeChange={setDeveloperMode}
+      commandBar={developerMode ? (
         <SlashCommandBar
           loading={loading}
           result={commandResult}
           onSubmit={(command): void => void handleCommandSubmit(command)}
         />
-      )}
+      ) : undefined}
     >
       {renderPage()}
     </Layout>
@@ -479,5 +624,135 @@ function toPipelineRunOptions(options: PipelineRunPlan['options']): api.Pipeline
   return {
     ...options,
     category: options.category as api.PipelineRunOptions['category'] | undefined,
+  };
+}
+
+function toActionTargetSaveRequest(article: ResolvedActionTargetArticle, folder: string): UserArticleSaveRequest {
+  return {
+    url: article.url,
+    title: article.title,
+    domain: parseDomain(article.url),
+    sourceId: article.sourceId,
+    sourceName: article.sourceName,
+    summary: article.summary,
+    topics: article.topics,
+    entities: article.entities,
+    contentId: article.contentId,
+    saved: true,
+    savedCategory: folder,
+  };
+}
+
+function parseDomain(url: string): string | undefined {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+interface ResolvedActionTargetArticle {
+  contentId?: string;
+  title: string;
+  url: string;
+  sourceId: string;
+  sourceName?: string;
+  summary?: string;
+  topics: string[];
+  entities: string[];
+}
+
+function resolveActionTargetArticle(
+  target: FeedActionTarget,
+  contents: Map<string, ContentItem>,
+): ResolvedActionTargetArticle | null {
+  if (target.contentId) {
+    const content = contents.get(target.contentId);
+    if (!content) return null;
+    return {
+      contentId: content.id,
+      title: content.title,
+      url: content.url,
+      sourceId: content.sourceId,
+      sourceName: content.meta?.author,
+      summary: content.summary,
+      topics: content.meta?.categories ?? [],
+      entities: (content.entities ?? []).map((entity) => entity.name),
+    };
+  }
+
+  if (!target.contentDraft) return null;
+  return {
+    title: target.contentDraft.title,
+    url: target.contentDraft.url,
+    sourceId: target.contentDraft.sourceId,
+    sourceName: target.contentDraft.sourceName,
+    summary: target.contentDraft.summary,
+    topics: target.contentDraft.categories ?? [],
+    entities: [],
+  };
+}
+
+function buildArticleMemoryDiff(
+  kind: MemoryDiff['kind'],
+  title: string,
+  nextFolder?: string,
+  previousFolder?: string,
+): MemoryDiff {
+  if (kind === 'save') {
+    return {
+      kind,
+      changes: [
+        {
+          scope: 'article',
+          metric: 'saved',
+          target: title,
+          before: false,
+          after: true,
+        },
+        {
+          scope: 'article',
+          metric: 'saved_category',
+          target: title,
+          before: previousFolder,
+          after: nextFolder,
+        },
+      ],
+    };
+  }
+
+  if (kind === 'move') {
+    return {
+      kind,
+      changes: [
+        {
+          scope: 'article',
+          metric: 'saved_category',
+          target: title,
+          before: previousFolder,
+          after: nextFolder,
+        },
+      ],
+    };
+  }
+
+  return {
+    kind: 'unsave',
+    changes: [
+      {
+        scope: 'article',
+        metric: 'saved',
+        target: title,
+        before: true,
+        after: false,
+      },
+      {
+        scope: 'article',
+        metric: 'saved_category',
+        target: title,
+        before: previousFolder,
+        after: undefined,
+      },
+    ],
   };
 }
