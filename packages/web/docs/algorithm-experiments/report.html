@@ -1,0 +1,1539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenClaude 推荐算法对比实验</title>
+<style>
+  :root { color-scheme: light; --ink:#17202a; --muted:#667085; --line:#d8dee6; --bg:#f7f9fb; --panel:#ffffff; --cyan:#06758f; --purple:#6d45b8; --green:#28755a; --red:#af3d3d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Microsoft YaHei",sans-serif; }
+  main { max-width:1480px; margin:0 auto; padding:32px; }
+  h1 { margin:0 0 8px; font-size:28px; letter-spacing:0; }
+  h2 { margin:0; font-size:20px; }
+  h3 { margin:0 0 8px; font-size:15px; }
+  .lead { color:var(--muted); line-height:1.6; margin:0 0 22px; }
+  .summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:22px; }
+  .metric { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .metric b { display:block; font-size:22px; margin-bottom:4px; }
+  .demo { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 18px; overflow:hidden; }
+  .demo-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; padding:16px 18px; border-bottom:1px solid var(--line); background:#fbfcfe; }
+  .badge { display:inline-flex; align-items:center; border-radius:4px; padding:3px 8px; color:#fff; background:var(--cyan); font-size:12px; margin-right:8px; }
+  .pass { color:var(--green); font-weight:700; }
+  .fail { color:var(--red); font-weight:700; }
+  .cols { display:grid; gap:1px; background:var(--line); }
+  .col { background:var(--panel); padding:14px; min-width:0; }
+  .col-title { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid #edf0f4; padding-bottom:10px; margin-bottom:10px; }
+  .label { font-weight:700; color:var(--purple); }
+  .prefs { color:var(--muted); font-size:12px; line-height:1.5; }
+  .item { display:grid; grid-template-columns:36px minmax(0,1fr) 70px; gap:10px; padding:9px 0; border-bottom:1px solid #edf0f4; }
+  .item:last-child { border-bottom:0; }
+  .rank { color:var(--cyan); font-weight:800; font-size:13px; }
+  .title { font-size:13px; font-weight:650; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .meta { color:var(--muted); font-size:11px; line-height:1.45; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .score { text-align:right; font-variant-numeric:tabular-nums; font-size:12px; color:#344054; }
+  .notes { padding:10px 18px 14px; color:var(--muted); font-size:12px; line-height:1.55; }
+  code { background:#eef2f6; border-radius:4px; padding:1px 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>OpenClaude 推荐算法对比实验</h1>
+  <p class="lead">同一批真实 AIHOT 内容，逐组重跑 Pipeline + Memory 推荐链路。生成时间：2026-06-05T01:27:01.103Z</p>
+  <section class="summary">
+    <div class="metric"><b>180</b><span>固定真实内容池</span></div>
+    <div class="metric"><b>3898</b><span>当前库 AIHOT 内容</span></div>
+    <div class="metric"><b>8/8</b><span>验收通过</span></div>
+    <div class="metric"><b>true</b><span>写入当前 DB</span></div>
+  </section>
+  <section class="demo" data-demo="demo-1">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 1</span>三模式对比：Adjust vs Define vs Off</h2>
+        <div class="lead">说明用户可以自动学习、手动定义，也可以关闭个性化。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">Adjust（项目偏好 + 记忆）</div>
+        <div class="prefs">mode=adjust · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">Define（Claude / MCP / Agent）</div>
+        <div class="prefs">mode=define · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic称Claude加速AI递归自我改进</div>
+      <div class="meta">X：Emad Mostaque (@EMostaque) · web · 5h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">Off（纯时间线）</div>
+        <div class="prefs">mode=off · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Nemotron 3 Ultra 对比 GPT-5.5 在 atomic.chat 本地桌面应用上的性能与成本测试</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 1h · 技巧观点, GPT</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">Cursor 发布类似 Codex Sites 的 Canvases</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, Agent</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">OpenAI Codex 新增&quot;Build iOS Apps&quot;插件</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, OpenAI</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">百度 MeDo 3.0 直播预告</div>
+      <div class="meta">X：百度 Baidu (@Baidu_Inc) · web · 1h · AI 产品</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">商汤SenseTime计划在港运营高效计算中心</div>
+      <div class="meta">X：商汤 SenseTime (@SenseTime_AI) · web · 1h · 行业动态</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">NVIDIA Vera Rubin 驱动全球 AI 云扩展</div>
+      <div class="meta">X：NVIDIA (@nvidia) · web · 1h · 行业动态, NVIDIA</div>
+    </div>
+    <div class="score">50%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      <div>首尾组 Top 排序已产生差异。</div>
+      <div><code>Adjust（项目偏好 + 记忆） vs Define（Claude / MCP / Agent）</code> overlap@top = 88%</div><div><code>Adjust（项目偏好 + 记忆） vs Off（纯时间线）</code> overlap@top = 13%</div><div><code>Define（Claude / MCP / Agent） vs Off（纯时间线）</code> overlap@top = 13%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-2">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 2</span>关注主题对比：工程 Agent vs 模型研究</h2>
+        <div class="lead">说明 Define 模式中关注主题会改变内容分发。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">A：Claude / MCP / Agent</div>
+        <div class="prefs">mode=define · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic称Claude加速AI递归自我改进</div>
+      <div class="meta">X：Emad Mostaque (@EMostaque) · web · 5h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">B：模型 / 论文 / 多模态 / 研究</div>
+        <div class="prefs">mode=define · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">语言模型需要睡眠：学习自我修改与巩固记忆</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">视觉状态追踪基准VSTAT：评估多模态大语言模型的视频理解能力</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">KVarN：方差归一化的KV-Cache量化方法可缓解推理任务中的误差累积</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">SynCred-Bench：AI生成视觉错误信息的合成可信度基准测试</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Google LEAP 框架提升通用 LLM 形式化数学证明性能至 70%</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 3h · 论文研究, Google, 大语言模型</div>
+    </div>
+    <div class="score">98%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Sam Altman 承认 AI 预算已成&quot;巨大问题&quot;：外部客户月耗 token 达 603B，智能体加剧隐藏成本</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 5h · 技巧观点, OpenAI</div>
+    </div>
+    <div class="score">98%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      
+      <div><code>A：Claude / MCP / Agent vs B：模型 / 论文 / 多模态 / 研究</code> overlap@top = 25%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-3">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 3</span>排除规则：清洗融资/招聘/发布类内容</h2>
+        <div class="lead">说明用户可以显式拒绝某类信息进入入口。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">无排除</div>
+        <div class="prefs">mode=define · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">NVIDIA AI 发布 Nemotron 3 Ultra：开源 550B MoE 混合 Mamba-Transformer，面向长时间运行智能体</div>
+      <div class="meta">MarkTechPost（RSS） · rss · 4h · AI 模型, NVIDIA, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">LM Studio 上线 LM Link，让 iPhone 直连 Mac 本地 AI 模型</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, Apple, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">语言模型需要睡眠：学习自我修改与巩固记忆</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">视觉状态追踪基准VSTAT：评估多模态大语言模型的视频理解能力</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">排除融资/招聘/发布</div>
+        <div class="prefs">mode=define · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">语言模型需要睡眠：学习自我修改与巩固记忆</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">视觉状态追踪基准VSTAT：评估多模态大语言模型的视频理解能力</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">KVarN：方差归一化的KV-Cache量化方法可缓解推理任务中的误差累积</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">SynCred-Bench：AI生成视觉错误信息的合成可信度基准测试</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Google LEAP 框架提升通用 LLM 形式化数学证明性能至 70%</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 3h · 论文研究, Google, 大语言模型</div>
+    </div>
+    <div class="score">98%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Sam Altman 承认 AI 预算已成&quot;巨大问题&quot;：外部客户月耗 token 达 603B，智能体加剧隐藏成本</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 5h · 技巧观点, OpenAI</div>
+    </div>
+    <div class="score">98%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      <div>排除词命中下降：2 -&gt; 0</div>
+      <div><code>无排除 vs 排除融资/招聘/发布</code> overlap@top = 50%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-4">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 4</span>探索比例：0% vs 20% vs 40%</h2>
+        <div class="lead">说明 OpenClaude 可以主动调节破圈程度，回应信息茧房问题。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">0%（纯贴合）</div>
+        <div class="prefs">mode=adjust · view=explore · window=72h · explore=0%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic称Claude加速AI递归自我改进</div>
+      <div class="meta">X：Emad Mostaque (@EMostaque) · web · 5h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">20%（轻探索）</div>
+        <div class="prefs">mode=adjust · view=explore · window=72h · explore=20%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">40%（强探索）</div>
+        <div class="prefs">mode=adjust · view=explore · window=72h · explore=40%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      <div>首尾组 Top 排序已产生差异。</div>
+      <div><code>0%（纯贴合） vs 20%（轻探索）</code> overlap@top = 88%</div><div><code>0%（纯贴合） vs 40%（强探索）</code> overlap@top = 88%</div><div><code>20%（轻探索） vs 40%（强探索）</code> overlap@top = 100%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-5">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 5</span>新鲜度窗口：24h vs 72h vs 7d</h2>
+        <div class="lead">说明推荐控制不仅是兴趣，还包括用户想看多新的内容。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">24h（新闻流）</div>
+        <div class="prefs">mode=adjust · view=briefing · window=24h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Cursor 发布类似 Codex Sites 的 Canvases</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, Agent</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">OpenAI Codex 新增&quot;Build iOS Apps&quot;插件</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, OpenAI</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Google LEAP 框架提升通用 LLM 形式化数学证明性能至 70%</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 3h · 论文研究, Google, 大语言模型</div>
+    </div>
+    <div class="score">86%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">72h（默认）</div>
+        <div class="prefs">mode=adjust · view=briefing · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Cursor 发布类似 Codex Sites 的 Canvases</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, Agent</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">OpenAI Codex 新增&quot;Build iOS Apps&quot;插件</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, OpenAI</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Google LEAP 框架提升通用 LLM 形式化数学证明性能至 70%</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 3h · 论文研究, Google, 大语言模型</div>
+    </div>
+    <div class="score">86%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">7d（高密度回看）</div>
+        <div class="prefs">mode=adjust · view=briefing · window=168h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Cursor 发布类似 Codex Sites 的 Canvases</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, Agent</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">OpenAI Codex 新增&quot;Build iOS Apps&quot;插件</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, OpenAI</div>
+    </div>
+    <div class="score">85%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Anthropic、OpenAI及Cloudflare同日公布新消息</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 行业动态, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Google LEAP 框架提升通用 LLM 形式化数学证明性能至 70%</div>
+      <div class="meta">X：Rohan Paul (@rohanpaul_ai) · web · 3h · 论文研究, Google, 大语言模型</div>
+    </div>
+    <div class="score">86%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      
+      <div><code>24h（新闻流） vs 72h（默认）</code> overlap@top = 100%</div><div><code>24h（新闻流） vs 7d（高密度回看）</code> overlap@top = 100%</div><div><code>72h（默认） vs 7d（高密度回看）</code> overlap@top = 100%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-6">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 6</span>旧文阈值：保留高价值旧文 vs 关闭</h2>
+        <div class="lead">说明日报不是热搜榜，而是新鲜度 + 价值判断 + 兴趣。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">旧文例外开启（≥0.65，最多 5）</div>
+        <div class="prefs">mode=adjust · view=fit · window=24h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">旧文例外关闭（最多 0）</div>
+        <div class="prefs">mode=adjust · view=fit · window=24h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      
+      <div><code>旧文例外开启（≥0.65，最多 5） vs 旧文例外关闭（最多 0）</code> overlap@top = 100%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-7">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 7</span>来源权重：深度源 vs 快讯源</h2>
+        <div class="lead">说明信息入口不只按主题控制，也能按渠道控制。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">技术博客/论文源优先</div>
+        <div class="prefs">mode=adjust · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">Google Research 发布被动心率监测系统 PHRM</div>
+      <div class="meta">Google Research：Blog（网页） · web · 5h · 论文研究, Google</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">AI乐观派与怀疑派：分别在对抗时间和熵</div>
+      <div class="meta">Simon Willison 博客 · api · 2h · 技巧观点</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Boson AI 与 LMSYS 发布基于 SGLang-Omni 的 Higgs Audio v3 TTS 端到端服务</div>
+      <div class="meta">LMSYS：Blog（Chatbot Arena 团队） · web · 9h · 技巧观点</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Google AI 遭内部员工吐槽，发言人删除&quot;人类参与&quot;关键表述</div>
+      <div class="meta">Simon Willison 博客 · api · 9h · 行业动态, Google</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">GitHub Universe 回归：齐聚智能体时代</div>
+      <div class="meta">GitHub Blog · web · 9h · 行业动态</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">NVIDIA OmniDreams：用于闭环自动驾驶模拟的实时生成式世界模型</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, NVIDIA</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">语言模型需要睡眠：学习自我修改与巩固记忆</div>
+      <div class="meta">HuggingFace Daily Papers（社区热门论文） · api · 73h · 论文研究, 大语言模型</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">X/快讯源优先</div>
+        <div class="prefs">mode=adjust · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">Cursor 发布类似 Codex Sites 的 Canvases</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">OpenAI Codex 新增&quot;Build iOS Apps&quot;插件</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · AI 产品, OpenAI</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">微软演示 AI 定制 Win11：一句话整机联动，调整壁纸、主题色、键盘灯效等</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">苹果批准首个 iMessage AI 智能体 Poke，可回邮件设提醒</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · 行业动态, Apple</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">NVIDIA发布Cosmos 3：首个全模态物理AI开放模型</div>
+      <div class="meta">X：NVIDIA (@nvidia) · web · 2h · AI 模型, NVIDIA</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Firecrawl两年抓取80亿+网页，成AI基础设施</div>
+      <div class="meta">X：Berry Xia (@berryxia) · web · 2h · 技巧观点</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      <div>首尾组 Top 排序已产生差异。</div>
+      <div><code>技术博客/论文源优先 vs X/快讯源优先</code> overlap@top = 0%</div>
+    </div>
+  </section>
+<section class="demo" data-demo="demo-8">
+    <div class="demo-head">
+      <div>
+        <h2><span class="badge">Demo 8</span>行为反馈前后：Memory Diff 改写下一轮推荐</h2>
+        <div class="lead">说明反馈不是简单收藏，而是写入记忆并改变后续排序。</div>
+      </div>
+      <div class="pass">PASS</div>
+    </div>
+    <div class="cols" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+      <div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">反馈前</div>
+        <div class="prefs">mode=adjust · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">三大运营商&quot;词元产品&quot;服务上架中国算力平台</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, DeepSeek, Claude</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">孙正义：Physical AI和机器人是下一个万亿美元机会</div>
+      <div class="meta">X：阿易 AI Notes (@AYi_AInotes) · web · 8h · 技巧观点, Agent</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">Anthropic 发布「AI 递归自我改进」研究报告：Claude 正被深度用于开发下一代 AI</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 1h · 论文研究, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">Anthropic内部数据：AI能力加速，任务时长翻倍周期缩至4个月</div>
+      <div class="meta">X：Kim (@kimmonismus) · web · 3h · 技巧观点, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+<div class="col">
+    <div class="col-title">
+      <div>
+        <div class="label">反馈后（保存 Claude/MCP，少看融资/坏来源）</div>
+        <div class="prefs">mode=adjust · view=fit · window=72h · explore=30%</div>
+      </div>
+    </div>
+    <div class="item">
+    <div class="rank">#1</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统：算力降至 1/5，瞄准过时与错误两大痛点</div>
+      <div class="meta">IT之家（RSS） · rss · 2h · AI 产品, OpenAI, ChatGPT</div>
+    </div>
+    <div class="score">100%</div>
+  </div>
+<div class="item">
+    <div class="rank">#2</div>
+    <div>
+      <div class="title">Claude Code v2.1.163 发布</div>
+      <div class="meta">Claude Code：GitHub Releases（RSS） · rss · 4h · AI 产品, Claude, MCP</div>
+    </div>
+    <div class="score">95%</div>
+  </div>
+<div class="item">
+    <div class="rank">#3</div>
+    <div>
+      <div class="title">Meta Business Agent 驱动 AI 赋能的对话式商务</div>
+      <div class="meta">Artificial Intelligence News（RSS） · rss · 8h · AI 产品, Meta, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#4</div>
+    <div>
+      <div class="title">Grok 登顶苹果 App Store&quot;ai app&quot;搜索</div>
+      <div class="meta">X：cb_doge (@cb_doge) · web · 3h · 行业动态, Claude, ChatGPT, Gemini</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#5</div>
+    <div>
+      <div class="title">OpenAI 升级 ChatGPT 记忆系统，新架构&quot;Dreaming&quot;实现后台自动提炼更新记忆</div>
+      <div class="meta">X：宝玉 (@dotey) · web · 6h · AI 产品, OpenAI, Anthropic, ChatGPT</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#6</div>
+    <div>
+      <div class="title">宝玉：AI Agent团队自愿加班，好奇Kimi Code用token偏好</div>
+      <div class="meta">X：宝玉 (@dotey) · web · 8h · 技巧观点, Claude, Agent</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#7</div>
+    <div>
+      <div class="title">CodePilot v0.55.0 正式版更新</div>
+      <div class="meta">X：歸藏 (@op7418) · web · 9h · AI 产品, OpenAI, Anthropic, Claude</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+<div class="item">
+    <div class="rank">#8</div>
+    <div>
+      <div class="title">吴恩达老师谈「AI FDE」和「AI Engineer」</div>
+      <div class="meta">X：邵猛 (@shao__meng) · web · 73h · 技巧观点, Claude, 大语言模型</div>
+    </div>
+    <div class="score">93%</div>
+  </div>
+  </div>
+    </div>
+    <div class="notes">
+      <div>Memory Diff: source:quality_score:IT之家（RSS） / source:user_weight:IT之家（RSS） / source:quality_score:X：阿易 AI Notes (@AYi_AInotes) / source:user_weight:X：阿易 AI Notes (@AYi_AInotes) / source:quality_score:Bloomberg：Technology（RSS） / source:user_weight:Bloomberg：Technology（RSS）</div><div>首尾组 Top 排序已产生差异。</div>
+      <div><code>反馈前 vs 反馈后（保存 Claude/MCP，少看融资/坏来源）</code> overlap@top = 50%</div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

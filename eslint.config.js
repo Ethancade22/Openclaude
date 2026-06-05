@@ -7,6 +7,8 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
+      '**/.venv/**',
+      '**/venv/**',
       '**/*.tsbuildinfo',
       'claude-code-diy/**',
       'build-your-own-claude-code/**',
@@ -30,6 +32,17 @@ export default tseslint.config(
         argsIgnorePattern: '^_',
         varsIgnorePattern: '^_',
       }],
+    },
+  },
+  {
+    files: ['browser-extension/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: {
+        ...globals.browser,
+        chrome: 'readonly',
+      },
     },
   },
   {
