@@ -1,5 +1,0 @@
-Scheduled AIHOT sync started; interval=43200000ms.
-OpenClaude Web API running on http://localhost:3000
-D:\claude-space\openclaude\packages\web:
-[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @openclaude/web@0.1.0 start: `node dist/server.js`
-Exit status 4294967295

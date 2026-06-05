@@ -115,37 +115,48 @@ graph TB
 
 ```
 openclaude/
-├── packages/
-│   ├── web/               # Web 主入口
-│   │   ├── src/           # React 前端
-│   │   └── server/        # Hono API + routes + scheduler
-│   ├── core/              # Agent Loop + Tool Router + Session + Config
-│   ├── memory/            # 三层记忆系统 (核心创新)
+├── packages/                    # TypeScript 核心包 (pnpm workspace)
+│   ├── web/                     # Web 主入口：React + Vite 前端 + Hono API
+│   │   ├── src/                 # React 前端组件与页面
+│   │   └── server/              # Hono API 路由 + scheduler
+│   ├── core/                    # Agent Loop + Tool Router + Session + Config
+│   ├── memory/                  # 三层记忆系统 (核心创新)
 │   │   └── src/
-│   │       ├── manager.ts         # MemoryManager 统一 API
-│   │       ├── episodic.ts        # Layer 1: 情节记忆
-│   │       ├── semantic.ts        # Layer 2: 语义记忆
-│   │       └── generative.ts      # Layer 3: 生成式记忆
-│   ├── pipeline/          # 内容处理流水线 + source adapters
-│   │   └── src/sources/   # AIHOT client/mapper 等数据源适配器
-│   ├── mcp-bus/           # MCP 客户端管理
-│   ├── cli/               # Ink TUI 次级入口
-│   └── storage/           # SQLite 存储层
-├── shared/types/          # 共享 TypeScript 类型定义
-├── plugins/               # MCP Server 插件 (Python/TS)
-│   ├── rss-source/        # RSS 数据源
-│   ├── web-scraper/       # 网页抓取
-│   ├── summarizer/        # 内容摘要
-│   ├── deduplicator/      # 三级去重
-│   └── push-notifier/     # 推送通知
-├── config/
-│   └── default.yaml       # 默认配置
-├── docs/                  # 架构与进展文档
-│   ├── architecture.md    # 系统架构
-│   ├── memory-system.md   # 三层记忆深度设计
-│   └── work-progress.md   # 后续功能差异记录
-├── OPENCLAUDE.md          # 用户偏好文件
-└── CLAUDE.md              # 项目编码规范
+│   │       ├── manager.ts       # MemoryManager 统一 API
+│   │       ├── episodic.ts      # Layer 1: 情节记忆
+│   │       ├── semantic.ts      # Layer 2: 语义记忆
+│   │       └── generative.ts    # Layer 3: 生成式记忆
+│   ├── pipeline/                # 内容处理流水线 + source adapters
+│   │   └── src/sources/         # AIHOT client/mapper 等数据源适配器
+│   ├── mcp-bus/                 # MCP 客户端 stdio 生命周期管理
+│   ├── cli/                     # Ink (React for CLI) 次级 TUI 入口
+│   ├── storage/                 # SQLite 存储层 (better-sqlite3)
+│   └── browser-extension/       # 浏览器扩展 (Chrome/Firefox)
+├── plugins/                     # MCP Server 插件 (Python/TypeScript)
+│   ├── rss-source/              # RSS 数据源
+│   ├── web-scraper/             # 网页抓取
+│   ├── summarizer/              # LLM 内容摘要
+│   ├── deduplicator/            # 三级去重 (URL + SimHash + Embedding)
+│   └── push-notifier/           # 推送通知
+├── shared/types/                # 共享 TypeScript 类型定义 (全局接口契约)
+├── config/                      # YAML 配置文件
+│   └── default.yaml
+├── docs/                        # 项目文档
+│   ├── architecture.md          # 系统架构
+│   ├── memory-system.md         # 三层记忆深度设计
+│   ├── technical-report.md      # 技术报告
+│   ├── work-progress.md         # 后续功能差异
+│   ├── tutorials/               # 教学项目 (6-Lab)
+│   ├── algorithm-experiments/   # 推荐算法实验报告
+│   ├── slides/                  # 演示文稿
+│   ├── media/                   # 其他媒体 (技术书等)
+│   ├── dev-notes/               # 开发笔记 (Codex 简报等)
+│   └── background/              # 架构背景图
+├── scripts/                     # 开发/实验脚本
+├── .github/                     # GitHub PR 模板
+├── LICENSE                      # MIT License
+├── README.md                    # 本文件
+└── CONTRIBUTING.md              # 贡献指南
 ```
 
 ---
@@ -210,4 +221,4 @@ pnpm ci                    # build + test + lint
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE) for details.

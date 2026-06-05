@@ -2,22 +2,25 @@
 
 ## 📚 已完成的学习资源
 
-你现在有 3 份详细的深度学习文档：
+你现在有 **3 份详细的深度学习文档**（v2.0 扩展版）：
 
 1. **phase1-datamodel.md** — 第一阶段：数据模型
-   - 10 个核心问题 + 代码实例
+   - 15 个核心问题 + 代码实例（新增 5 个 v2.0 问题）
    - ContentItem, EpisodicEntry, SemanticEntity, Recommendation
+   - BrowserReadingEvent, MemoryDiff, AlgorithmPreferences (新增)
    - 为什么需要 TimeOfDay, UserAction, sourceTrace
 
 2. **phase2-storage.md** — 第二阶段：存储层
-   - 7 个核心问题 + SQL 示例
+   - 10 个核心问题 + SQL 示例（新增 3 个 v2.0 问题）
    - SQLite 表设计，JSON 存储，参数化查询
+   - browser_event, user_articles, llm_usage 表 (新增)
    - 事务和 UPSERT 操作
 
 3. **phase3-memory.md** — 第三阶段：三层记忆
-   - 6 个核心问题 + 算法分析
+   - 11 个核心问题 + 算法分析（新增 5 个 v2.0 问题）
    - 双索引设计，去重机制，亲和度计算
-   - 多索引支持不同查询模式
+   - MemoryManager 协调层, 7 维评分公式, 探索模式 (新增)
+   - 生成式记忆置信度评估, MemoryDiff 反馈循环 (新增)
 
 ---
 
@@ -73,17 +76,24 @@ SemanticMemory
   └─ topics: 主题索引 (ID → TopicCluster)
   → 支持 4 种不同查询模式
 
+MemoryManager (v2.0 新增)
+  ├─ recordAction(): 三层记忆同步更新
+  ├─ scoreContent(): 7 维加权评分
+  ├─ ingestContent(): 全量内容处理入口
+  └─ generateRecommendations(): 推荐列表生成
+
 关键操作：
   ├─ addEntity() 自动去重
   ├─ updateAffinity() 边界保护
-  └─ importEntities() 批量导入
+  ├─ importEntities() 批量导入
+  └─ evaluateConfidence() 6 维置信度 (v2.0)
 ```
 
 ---
 
-## 🎯 19 个核心问题全解
+## 🎯 核心问题全解
 
-### Phase 1: 数据模型 (10 问)
+### Phase 1: 数据模型 (15 问)
 - [x] ContentItem 包含哪些字段？
 - [x] ContentMeta 为什么需要分离？
 - [x] TimeOfDay 为什么分为 5 个时间段？
@@ -94,8 +104,13 @@ SemanticMemory
 - [x] Recommendation 为什么有两种理由？
 - [x] Pipeline 8 个阶段能否重新排序？
 - [x] StageResult.meta 字段的诊断用途？
+- [x] **BrowserReadingEvent 如何设计？** (Q11, v2.0)
+- [x] **AlgorithmModes 三种模式的区别？** (Q12, v2.0)
+- [x] **MemoryDiff 如何返回变化？** (Q13, v2.0)
+- [x] **UserArticleMemory 如何设计？** (Q14, v2.0)
+- [x] **ConfidenceSignals 6 维评分？** (Q15, v2.0)
 
-### Phase 2: 存储层 (7 问)
+### Phase 2: 存储层 (10 问)
 - [x] boolean 为什么转换为 INTEGER？
 - [x] ContentMeta 为什么用 JSON？
 - [x] EpisodicEntry 如何 Flatten ActionContext？
@@ -103,20 +118,26 @@ SemanticMemory
 - [x] ON CONFLICT DO UPDATE 为什么重要？
 - [x] 为什么需要三层去重？
 - [x] saveContents() 为什么要用 transaction？
+- [x] **browser_event 表如何设计？** (Q8, v2.0)
+- [x] **user_articles 表如何管理收藏？** (Q9, v2.0)
+- [x] **llm_usage 表为何重要？** (Q10, v2.0)
 
-### Phase 3: 三层记忆 (6 问)
+### Phase 3: 三层记忆 (11 问)
 - [x] EpisodicMemory 的双索引如何工作？
 - [x] getRecentStats() 如何计算统计？
 - [x] getContentAffinity() 的权重设计？
 - [x] SemanticMemory 的 4 个索引各自用途？
 - [x] addEntity() 如何去重？
 - [x] updateAffinity() 如何保持 [0,1] 范围？
+- [x] **MemoryManager 如何协调三层记忆？** (Q7, v2.0)
+- [x] **GenerativeMemory 如何生成双风格理由？** (Q8, v2.0)
+- [x] **7 维评分公式的权重？** (Q9, v2.0)
+- [x] **探索模式如何打破信息茧房？** (Q10, v2.0)
+- [x] **MemoryDiff 反馈循环？** (Q11, v2.0)
 
 ---
 
 ## 💡 高级学习问题
-
-现在你已经掌握基础，以下是更深层的思考：
 
 ### Phase 1 进阶
 **Q1.1:** ContentItem 的 embedding 字段是何时被填充的？
@@ -148,6 +169,16 @@ SemanticMemory
 **Q3.3:** userAffinity 从 0.5 开始，会不会导致偏差？
 - 答案：会轻微偏向中性，但足够用 5-10 次操作来扭转
 
+### v2.0 进阶
+**Q4.1:** 浏览器扩展的 15 秒心跳间隔如何选定？
+- 答案：平衡精度和性能。太密（1s）CPU 开销大，太疏（60s）丢失细粒度数据
+
+**Q4.2:** exploreRatio = 0.8 是否太高？用户会不会觉得推荐不相关？
+- 答案：会降低短期相关度，但长期拓宽视野。用户可自行在 ControlPage 调整
+
+**Q4.3:** 置信度阈值 0.35 如何决定的？
+- 答案：经验值。< 0.35 时 LLM 生成的理由质量差且成本高，不如用模板
+
 ---
 
 ## 🔄 实战练习
@@ -169,19 +200,12 @@ ORDER BY e.timestamp DESC;
 
 ```typescript
 function computeEntityHeat(entity: SemanticEntity): number {
-  // frequency 影响：出现越多越热
   const frequencyScore = Math.log(entity.frequency + 1) / 10;
-  
-  // recency 影响：最近见过越热
   const daysSinceLastSeen = (
     new Date().getTime() - new Date(entity.lastSeenAt).getTime()
   ) / (1000 * 60 * 60 * 24);
   const recencyScore = Math.exp(-daysSinceLastSeen / 30);
-  
-  // userAffinity 影响：用户关注越高越热
   const affinityScore = entity.userAffinity;
-  
-  // 加权平均
   return (frequencyScore + recencyScore + affinityScore * 2) / 4;
 }
 ```
@@ -203,6 +227,66 @@ function computeEntityHeat(entity: SemanticEntity): number {
 5. 记录 sourceTrace 用于后续反馈
 ```
 
+### 练习 4（v2.0 新增）：浏览器扩展数据流模拟
+**问题：** 描述一条从用户打开页面到 MemoryManager 更新亲和度的完整链路
+
+```
+用户打开浏览器 → 访问一篇"Rust vs Go"文章
+
+步骤 1: content.js 注入
+  → 检测到页面加载完成
+  → 记录 pageLoadTime、初始 scrollDepth = 0
+
+步骤 2: 15 秒心跳
+  → 每 15 秒检测 activeTimeMs 和 scrollDepth
+  → visibilitychange 时暂停/恢复计时
+
+步骤 3: background.js 批量发送
+  → 累积 5 秒的心跳数据
+  → POST /api/browser-events 发送
+
+步骤 4: 服务端存储
+  → 写入 browser_event 表
+  → 累计 activeTimeMs = 180000 (3 分钟)
+
+步骤 5: MemoryManager 处理
+  → activeTimeMs > 120s → 视为深度阅读
+  → 提取实体 "Rust" 和 "Go"
+  → updateAffinity("Rust", +0.15)
+  → updateAffinity("Go", +0.15)
+
+步骤 6: 下次推荐
+  → Rust 和 Go 相关内容排名提升
+```
+
+### 练习 5（v2.0 新增）：算法模式对比实验
+**问题：** 同一个内容池，使用三种 AlgoMode 会得到怎样的推荐结果？
+
+```
+内容池：
+  - 文章 A: AI 新闻 (含 "AI" 关键词)
+  - 文章 B: Rust 教程 (含 "Rust" 关键词)
+  - 文章 C: 体育新闻
+  - 文章 D: AI 框架对比 (含 "AI" + "Rust")
+  - 文章 E: 历史纪录片
+
+用户设置：
+  mode: 'define', focusKeywords: ['AI']
+  历史行为：喜欢过 Rust 文章
+
+Off 模式结果：
+  A, B, C, D, E (按新鲜度排序)
+  → 无任何个性化
+
+Define 模式结果：
+  A, D (只包含 "AI" 关键词)
+  → 严格按规则过滤，无视历史行为
+
+Adjust 模式结果：
+  D (AI+Rust，最匹配), A (AI)，B (Rust历史)
+  → 综合实体亲和度 + 主题匹配度排序
+```
+
 ---
 
 ## 📊 三层记忆的完整数据流
@@ -213,7 +297,7 @@ function computeEntityHeat(entity: SemanticEntity): number {
 recordAction({
   content: articleA,
   action: 'read',
-  context: deriveContext()  // 自动推导 TimeOfDay, DayType
+  context: deriveContext()
 })
   ↓ [EpisodicMemory]
 记录用户行为
@@ -238,9 +322,16 @@ recordAction({
   ↓
   ↓ [GenerativeMemory]
   找相关实体：TensorFlow (userAffinity=0.8)
+  评估置信度：entityAffinity=0.85, topicStrength=0.72, ...
   生成理由：
     personal: "你关注的 TensorFlow 在这篇文章中..."
     expert: "这篇论文在 Transformer 架构中..."
+  ↓
+  ↓ [MemoryDiff 返回 (v2.0)]
+  {
+    entityChanges: [{ entityName: "TensorFlow", delta: +0.15, ... }],
+    summary: "阅读信号已记录"
+  }
   ↓
   ↓ [持久化到 SQLite]
   INSERT episodic_entry (...)
@@ -254,32 +345,38 @@ recordAction({
 
 ### 立即可做：
 1. 在 phase1-3 的基础上，自己写出第 4-6 阶段的深度分析
-2. 尝试修改 TimeOfDay 或 UserAction，看看系统如何变化
-3. 在本地数据库中运行 SQL 查询，验证数据结构
+2. 打开浏览器扩展源码 (`browser-extension/`)，理解 content.js 和 background.js
+3. 查看 `packages/web/src/pages/ControlPage.tsx` 理解三种算法模式
+4. 在本地数据库中运行 SQL 查询，验证数据结构
 
 ### 中期目标：
 1. 理解 Pipeline 的完整流程（第四阶段）
 2. 跟踪一条推荐从生成到展示的完整链路
 3. 修改推荐权重，测试对结果的影响
+4. 理解 `recommendation-ranking.ts` 的探索模式
 
 ### 长期目标：
 1. 为系统添加一个新的 UserAction 类型
 2. 设计一个新的 TopicCluster 聚类算法
 3. 优化 SemanticMemory 的查询性能
+4. 扩展浏览器扩展功能（如高亮、笔记）
 
 ---
 
 ## 📝 检查清单
 
-- [x] 阅读 phase1-datamodel.md，理解 10 个核心问题
-- [x] 阅读 phase2-storage.md，理解 7 个核心问题
-- [x] 阅读 phase3-memory.md，理解 6 个核心问题
+- [ ] 阅读 phase1-datamodel.md，理解 15 个核心问题
+- [ ] 阅读 phase2-storage.md，理解 10 个核心问题
+- [ ] 阅读 phase3-memory.md，理解 11 个核心问题
 - [ ] 完成练习 1：手写 SQL 查询
 - [ ] 完成练习 2：手写 TS 代码
 - [ ] 完成练习 3：推荐场景设计
+- [ ] 完成练习 4：浏览器扩展数据流模拟 (v2.0)
+- [ ] 完成练习 5：算法模式对比实验 (v2.0)
 - [ ] 尝试修改 TimeOfDay，重新运行系统
 - [ ] 查看实际的 Pipeline 代码（第四阶段）
 - [ ] 跟踪一条完整的推荐流程
+- [ ] 理解浏览器扩展 + MemoryManager 的数据流
 - [ ] 准备进入 Phase 4: Pipeline Engine
 
 ---
@@ -291,9 +388,10 @@ recordAction({
 2. 尝试在 VS Code 中打开相关源文件，逐行阅读
 3. 运行 `pnpm build && pnpm test`，看测试用例如何使用这些 API
 4. 查看实际的前端代码（packages/web/src/）如何调用这些 API
+5. 查看浏览器扩展源码（browser-extension/）理解被动追踪
 
 ---
 
-**现在你已经深度理解了 OpenClaude 的核心：数据模型 → 存储 → 记忆系统！**
+**现在你已经深度理解了 OpenClaude 的核心：数据模型 → 存储 → 记忆系统 + 新增 v2.0 特性！**
 
 准备好进入第四阶段吗？👉 Pipeline Engine

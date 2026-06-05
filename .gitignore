@@ -17,3 +17,9 @@ coverage/
 *.lcov
 .DS_Store
 Thumbs.db
+.codex-*
+*.pptx
+*.pdf
+data/backups/
+.claude/
+OPENCLAUDE.md
