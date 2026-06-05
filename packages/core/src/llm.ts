@@ -19,6 +19,7 @@ export interface ChatCompletionOptions {
   tools?: LLMToolDef[];
   maxTokens?: number;
   temperature?: number;
+  promptCacheKey?: string;
   signal?: AbortSignal;
 }
 
@@ -55,6 +56,7 @@ export interface LLMResponse {
     promptTokens: number;
     completionTokens: number;
     totalTokens: number;
+    cachedPromptTokens: number;
   };
 }
 
@@ -75,6 +77,7 @@ export async function chatCompletion(
     messages: options.messages,
     max_tokens: options.maxTokens ?? config.maxTokens ?? 4096,
     temperature: options.temperature ?? config.temperature ?? 0.7,
+    ...(options.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
     ...(options.tools && options.tools.length > 0
       ? { tools: options.tools, tool_choice: 'auto' }
       : {}),
@@ -112,6 +115,7 @@ export async function chatCompletion(
       promptTokens: data.usage?.prompt_tokens ?? 0,
       completionTokens: data.usage?.completion_tokens ?? 0,
       totalTokens: data.usage?.total_tokens ?? 0,
+      cachedPromptTokens: data.usage?.prompt_tokens_details?.cached_tokens ?? 0,
     },
   };
 }
@@ -128,6 +132,7 @@ export async function* chatCompletionStream(
     max_tokens: options.maxTokens ?? config.maxTokens ?? 4096,
     temperature: options.temperature ?? config.temperature ?? 0.7,
     stream: true,
+    ...(options.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
     ...(options.tools && options.tools.length > 0
       ? { tools: options.tools, tool_choice: 'auto' }
       : {}),
@@ -151,7 +156,7 @@ export async function* chatCompletionStream(
   let content = '';
   const toolCalls: Map<number, ToolCall> = new Map();
   let finishReason = '';
-  let usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  let usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedPromptTokens: 0 };
 
   const reader = resp.body?.getReader();
   if (!reader) throw new Error('No response body');
@@ -228,6 +233,7 @@ export async function* chatCompletionStream(
             promptTokens: chunk.usage.prompt_tokens ?? 0,
             completionTokens: chunk.usage.completion_tokens ?? 0,
             totalTokens: chunk.usage.total_tokens ?? 0,
+            cachedPromptTokens: chunk.usage.prompt_tokens_details?.cached_tokens ?? 0,
           };
         }
       } catch {

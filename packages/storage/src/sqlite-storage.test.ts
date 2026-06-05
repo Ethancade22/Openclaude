@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { parse } from 'yaml';
 import { SqliteStorage } from './sqlite-storage.js';
 import type {
+  BrowserReadingEvent,
   ContentItem,
   ContentSource,
   EpisodicEntry,
@@ -15,6 +16,7 @@ import type {
   SemanticRelation,
   TopicCluster,
   UserFeedback,
+  LLMUsageRecord,
 } from '@openclaude/shared';
 
 let storage: SqliteStorage | undefined;
@@ -284,6 +286,72 @@ describe('SqliteStorage', () => {
     await db.clearAll();
     expect(await db.getContentCount()).toBe(0);
     expect(await db.getConfig('demo')).toBeUndefined();
+  });
+
+  it('persists browser metadata events and LLM token usage', async () => {
+    const db = await createStorage();
+    const now = new Date().toISOString();
+    const event: BrowserReadingEvent = {
+      id: 'event-1',
+      visitId: 'visit-1',
+      eventType: 'leave',
+      url: 'https://example.com/article',
+      title: 'Article title',
+      domain: 'example.com',
+      enteredAt: now,
+      leftAt: now,
+      activeTimeMs: 12000,
+      visibleTimeMs: 15000,
+      maxScrollDepth: 0.8,
+      source: 'browser_extension',
+      createdAt: now,
+    };
+    const usage: LLMUsageRecord = {
+      id: 'usage-1',
+      purpose: 'recommendation_reason',
+      provider: 'OpenAI-compatible',
+      model: 'glm-5',
+      promptTokens: 100,
+      completionTokens: 30,
+      totalTokens: 130,
+      cachedPromptTokens: 20,
+      durationMs: 250,
+      createdAt: now,
+    };
+
+    await db.saveBrowserEvents([event]);
+    await db.saveLLMUsage(usage);
+    await db.upsertUserArticle({
+      url: 'https://example.com/saved',
+      title: 'Saved article',
+      domain: 'example.com',
+      summary: 'Short structured summary',
+      topics: ['AI'],
+      entities: ['OpenClaude'],
+      saved: true,
+      savedCategory: '产品',
+    });
+
+    expect(await db.listBrowserEvents(5)).toEqual([event]);
+    expect(await db.listLLMUsage(5)).toEqual([usage]);
+    expect(await db.listUserArticles({ limit: 5 })).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        url: 'https://example.com/article',
+        title: 'Article title',
+        visitCount: 1,
+        activeTimeMs: 12000,
+        maxScrollDepth: 0.8,
+      }),
+      expect.objectContaining({
+        url: 'https://example.com/saved',
+        title: 'Saved article',
+        savedCategory: '产品',
+        savedAt: expect.any(String),
+      }),
+    ]));
+    expect(await db.listUserArticles({ savedOnly: true })).toEqual([
+      expect.objectContaining({ url: 'https://example.com/saved' }),
+    ]);
   });
 
   it('parses the default YAML configuration', () => {

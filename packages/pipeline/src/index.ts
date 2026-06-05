@@ -247,6 +247,8 @@ export class PipelineEngine {
     syncChannels?: boolean;
     sourcePreferences?: ContentSource[];
     algorithmPreferences?: AlgorithmPreferences;
+    /** 查询已入库 URL 的回调，用于在 pipeline 入口前去重 */
+    getExistingUrls?: (urls: string[]) => Promise<Set<string>>;
   }): Promise<AIHOTPipelineRunOutput> {
     const client = new AIHOTClient();
     const mode = params?.mode ?? 'selected';
@@ -284,7 +286,15 @@ export class PipelineEngine {
           ? await client.fetchAll(itemParams)
           : await client.fetchSelected(itemParams);
 
-    const items = mapAIHOTItems(response.items);
+    const allItems = mapAIHOTItems(response.items);
+
+    // 入口前去重：过滤已在数据库中的 URL
+    let items = allItems;
+    if (params?.getExistingUrls && allItems.length > 0) {
+      const existingUrls = await params.getExistingUrls(allItems.map((i) => i.url));
+      items = allItems.filter((item) => !existingUrls.has(normalizeUrl(item.url)));
+    }
+
     const channels = params?.syncChannels === false ? [] : discoverChannelsFromItems(response.items);
     const syncMeta = {
       pagesFetched: 'pagesFetched' in response ? Number(response.pagesFetched) : 1,

@@ -4,14 +4,14 @@
 
 **参赛赛道**: 智能体开发大赛 · 赛道1 (智能体框架创新)
 **团队**: OpenClaude
-**日期**: 2026 年 5 月
-**版本**: v1.0
+**日期**: 2026 年 6 月
+**版本**: v1.1
 
 ---
 
 ## 摘要
 
-当今互联网内容消费被平台主导的推荐算法深度渗透——今日头条、抖音、AIHOT 等产品决定了用户看到什么、何时看到、以何种顺序看到。用户既无法理解推荐产生的原因，也无法有效调整推荐策略，更无法拥有自己的数据与偏好画像。现有替代方案（RSS 阅读器缺乏个性化记忆，通用 Agent 框架不专注内容场景，学术原型未框架化）均无法同时解决"个性化推荐"与"算法权力归还用户"的双重需求。本文提出 OpenClaude，一个本地优先的个人智能体框架，以三层认知记忆系统为核心创新，融合 MCP 插件生态与透明推荐机制，实现"用户拥有自己的算法"的愿景。框架的核心贡献包括：(1) 三层记忆架构（Episodic/Semantic/Generative），让 Agent 越用越懂用户；(2) 双风格透明推荐系统（个人相关性 + 专家判断），赋予用户对推荐逻辑的完整可见性与控制权；(3) 内容感知的 MCP 插件系统，提供标准化的能力扩展接口；(4) 增量式内容处理流水线，实现三级去重与记忆驱动的推送决策。基于 TypeScript strict ESM 与 Python MCP Server 的混合架构，框架在 ~6600 行代码内实现了完整的 Agent Loop、记忆系统、Pipeline 编排与 Ink TUI 三页交互，并通过 26 项单元测试验证。以内容聚合助手（OpenClaude Reader）作为首个应用场景，框架展示了个人数字员工从理念到工程的可行性。
+当今互联网内容消费被平台主导的推荐算法深度渗透——今日头条、抖音、AIHOT 等产品决定了用户看到什么、何时看到、以何种顺序看到。用户既无法理解推荐产生的原因，也无法有效调整推荐策略，更无法拥有自己的数据与偏好画像。现有替代方案（RSS 阅读器缺乏个性化记忆，通用 Agent 框架不专注内容场景，学术原型未框架化）均无法同时解决"个性化推荐"与"算法权力归还用户"的双重需求。本文提出 OpenClaude，一个本地优先的个人智能体框架，以三层认知记忆系统为核心创新，融合 MCP 插件生态与透明推荐机制，实现"用户拥有自己的算法"的愿景。框架的核心贡献包括：(1) 三层记忆架构（Episodic/Semantic/Generative），让 Agent 越用越懂用户；(2) 双风格透明推荐系统（个人相关性 + 专家判断），赋予用户对推荐逻辑的完整可见性与控制权；(3) 内容感知的 MCP 插件系统，提供标准化的能力扩展接口；(4) 增量式内容处理流水线（十阶段），实现三级去重与记忆驱动的推送决策；(5) 三种算法可切换模式（调整/定义/禁用），让用户选择推荐策略；(6) Agentic Control 机制（OPENCLAUDE.md 偏好文件 + Slash 命令栏 + 先计划再推荐工作流）。基于 TypeScript strict ESM 与 Python MCP Server 的混合架构，框架在 ~15400 行代码内实现了完整的 Agent Loop、记忆系统、Pipeline 编排、React+Vite Web 三页交互（19 组件、中英 i18n 224 键、暗色/亮色主题）与 Ink CLI，并通过 66 项单元测试（17 个测试文件）验证。以内容聚合助手（OpenClaude Reader）作为首个应用场景，框架展示了个人数字员工从理念到工程的可行性。
 
 ---
 
@@ -73,10 +73,13 @@ openclaude/
 ├── packages/
 │   ├── core/          # Agent Loop + Tool Router + Session + LLM 封装 + AIHOT Client
 │   ├── memory/        # 三层记忆系统 (核心创新)
-│   ├── pipeline/      # 内容处理流水线编排
+│   ├── pipeline/      # 十阶段内容处理流水线编排
 │   ├── mcp-bus/       # MCP 客户端管理 (stdio 模式)
 │   ├── storage/       # SQLite 持久化层
-│   └── cli/           # Ink TUI 入口 (三页交互)
+│   ├── cli/           # Ink TUI 入口 (三页交互)
+│   └── web/           # Web 主入口 (React + Vite + Hono)
+│       ├── src/       # React 前端 (19 组件, 3 页面, i18n 224 键)
+│       └── server/    # Hono REST API (8 路由模块) + 定时同步 Scheduler
 ├── plugins/           # MCP Server 插件 (Python/TS)
 │   ├── rss-source/    # RSS 内容源
 │   ├── web-scraper/   # 网页抓取
@@ -84,6 +87,7 @@ openclaude/
 │   ├── deduplicator/  # 去重引擎
 │   └── push-notifier/ # 推送通知
 ├── shared/types/      # 共享 TypeScript 类型定义 (全局接口契约)
+├── OPENCLAUDE.md      # 用户偏好声明文件 (关注/排除/推荐规则)
 └── config/            # YAML 配置文件
 ```
 
@@ -96,12 +100,18 @@ openclaude/
 
 存储层（`@openclaude/storage`）封装了所有 SQLite 操作，提供参数化查询接口：
 
-- `oc_contents`：内容项存储（标题、正文、摘要、来源、实体等）
-- `oc_episodic`：情节记忆条目（用户行为、情境上下文、阅读时长等）
-- `oc_entities`：语义实体（知识图谱节点）
-- `oc_entity_relations`：实体关系（知识图谱边）
-- `oc_sources`：内容源元数据（更新频率、质量评分等）
-- 向量索引通过 sqlite-vss 扩展支持（规划中）
+- `content`：内容项存储（标题、正文、摘要、来源、实体、嵌入向量等）
+- `episodic_entry`：情节记忆条目（用户行为、情境上下文、阅读时长等）
+- `semantic_entity`：语义实体（知识图谱节点，含嵌入向量、用户关注度）
+- `semantic_relation`：实体关系（知识图谱边，含关系强度和证据内容）
+- `topic`：主题聚类（关键词、中心向量、兴趣趋势）
+- `generative_insight`：生成式洞察（主题综合、兴趣预测）
+- `recommendation`：推荐条目（双风格理由、证据链）
+- `content_source`：内容源元数据（更新频率、质量评分、用户权重、启停状态）
+- `user_feedback`：用户反馈记录（评级、忽略原因标签）
+- `pipeline_stats`：Pipeline 运行统计（阶段详情、输入输出）
+- `config`：键值配置存储（算法偏好等）
+- Embedding 去重已通过内存 cosine similarity 实现；sqlite-vss 原生向量索引为后续性能优化
 
 用户可随时通过标准 SQLite 工具查看、导出、删除自己的数据。
 
@@ -115,6 +125,46 @@ Model Context Protocol（MCP）是 Anthropic 提出的 AI 工具互操作标准�
 - **进程隔离**：每个 MCP Server 作为独立子进程运行，故障不影响框架核心
 
 与通用 MCP 使用方式的区别：OpenClaude 在标准 MCP 协议之上增加了**内容源元数据层**——每个 MCP Server 不仅暴露工具，还暴露内容源的语义描述（主题、更新频率、内容类型），框架据此做智能调度。
+
+### 2.5 Web 前端架构
+
+v1.1 新增了完整的 Web 前端（`@openclaude/web`），作为主要用户界面替代 CLI-only TUI：
+
+**技术架构**：
+- 前端：React 18 + Vite + TypeScript strict，组件化开发
+- 后端：Hono HTTP 服务器，REST API 暴露所有核心能力
+- 通信：前端通过 REST API 与 Hono 后端交互，后端调用本地优先核心包（memory / pipeline / storage / mcp-bus）
+
+**三页交互**（与 CLI TUI 概念一致，交互更丰富）：
+- **FeedPage**：推荐卡片网格（标题、来源、发布时间、摘要、实体标签、匹配度仪表盘、双风格理由切换），内置 Resolved Evidence Panel 和 FeedbackBar
+- **MemoryPage**：四标签（Timeline / Graph / Topics / Insights），包含 SVG 知识图谱可视化（同心环布局，最多 36 节点 80 边）、主题兴趣度滑块、实体亲和度调节
+- **ControlPage**：Pipeline 运行配置、AlgorithmControlPanel（三种模式切换 + 参数调优）、PipelineRunPlan（干运行计划）、PipelineViz（10 阶段全景可视化）、SourceManager（来源启停/质量/权重）、PluginStatusCard（MCP 插件管理）
+
+**19 个组件**，包括：Layout（导航栏 + 主题切换 + 语言切换）、SlashCommandBar（全局命令栏）、FeedCard、FeedbackBar（4 种忽略原因）、EvidencePanel / ResolvedEvidencePanel、MemoryGraph、TopicBar、EntityTag、TimelineList、PipelineViz、AlgorithmControlPanel、RunOptionsPanel、SourceManager、PluginStatusCard、StatCard、CommandBar、Skeleton、InlineError
+
+**i18n 系统**：
+- 零依赖、类型安全的国际化方案
+- 224 个翻译键，支持中文 (zh) 和英文 (en)
+- `satisfies Record<MessageKey, string>` 编译时类型保障
+- localStorage 持久化用户语言选择
+- `{{param}}` 模板插值支持动态参数
+
+**REST API**（8 路由模块）：
+- `/api/pipeline`：运行 Pipeline、生成计划、运行历史
+- `/api/recommendations`：推荐列表、证据链解析、理由风格切换
+- `/api/actions`：记录用户行为/反馈、更新记忆亲和度
+- `/api/memory`：记忆统计、主题/实体/洞察 CRUD、知识图谱、行为时间线
+- `/api/sources`：内容源管理（CRUD + 启停 + 质量/权重）
+- `/api/plugins`：MCP 插件管理（启停/健康检查）
+- `/api/algorithm`：算法偏好（三种模式 + 参数）
+- `/api/preferences`：OPENCLAUDE.md 偏好配置文件（解析 + 重载）
+
+**定时同步 Scheduler**：
+- `startScheduledAIHOTSync()` 按可配置间隔自动运行 Pipeline
+- 支持启动时立即运行，防并发运行保护
+- 加载来源偏好和算法偏好后执行，结果持久化到 SQLite
+
+**代码量**：~6400 行（前端 ~4740 行 + 服务器 ~1660 行）
 
 ---
 
@@ -190,6 +240,16 @@ Model Context Protocol（MCP）是 Anthropic 提出的 AI 工具互操作标准�
 - **专家判断风格**（expert）："涉及 DeepSeek、OpenAI 等高频关注实体，DeepSeek 和 OpenAI 是高频共现实体；模型发布领域正在升温；来源：张三；摘要：..."——基于 Semantic Memory 中的实体频率、共现关系、趋势分析生成独立的内容评估
 
 **学术参考**：Synapse 框架的激活扩散机制（arXiv 2601.02744）为本层设计提供了跨节点推理的理论基础。Mastra AI 的四层记忆架构（Message / Working / Semantic / Observational）中 Observational Memory 在 LongMemEval 上达到 94.87% 的表现也验证了多层记忆的工程可行性。Zep Temporal Knowledge Graph（arXiv 2501.13956）的双时序模型（每条事实带有效日期范围）启发了本系统的时序设计。
+
+**LLM 集成与回退**（v1.1 新增）：
+
+Generative Memory 已集成 OpenAI 兼容的 LLM API（支持 DeepSeek、智谱 GLM、OpenAI），实现真正的自然语言推理，而非纯模板拼接：
+
+- `enableLLM: true` 配置启用 LLM，通过环境变量读取 API Key
+- `generateRecommendationReasonsAsync()`、`generateThemeInsightAsync()`、`generateInterestPredictionAsync()` 三个异步方法先尝试 LLM 生成，失败时透明回退到规则模板
+- LLM 调用：单次 chat completion，8 秒超时，返回结构化 JSON（`{personalReason, expertReason}`）
+- 推荐理由生成提示词：将内容信号、实体亲和度、主题趋势、用户行为等结构化数据注入 LLM，要求返回简洁的 JSON
+- 回退机制对用户完全透明：无论 LLM 是否可用，输出格式始终一致
 
 ### 3.5 跨层推理数据流
 
@@ -268,17 +328,28 @@ evidence: {
 
 在 Control 页面，用户可以看到前 3 条推荐的证据展开视图，包含：推荐分数、个人理由、专家理由、关联的实体数量和情节记忆条目数量。
 
+**Resolved Evidence Panel**（v1.1 新增）：Web 前端提供了懒加载的三列证据解析视图。用户展开推荐卡片时，前端按需调用 `GET /api/recommendations/:id/evidence` 获取完整的记忆条目、实体和洞察数据，以三列色彩编码展示：
+- 蓝色列（Episodic）：展示关联的行为记录（操作类型、时间戳）
+- 绿色列（Semantic）：展示关联实体（名称、类型、亲和度百分比）
+- 琥珀色列（Generative）：展示关联洞察（类型、标题、置信度）
+
 ### 4.4 反馈闭环
 
-用户对推荐的三档反馈机制：
+用户对推荐的多维反馈机制（Web UI 已完整实现）：
 
-| 操作 | 快捷键 | 效果 |
-|------|--------|------|
-| 收藏 | `s` | Episodic 记录 save → 相关实体亲和度 +0.15 |
-| 忽略 | `d` | Episodic 记录 dismiss → 相关实体亲和度 -0.1，从当前推荐列表移除 |
-| 切换理由 | `r` | 在 personal/expert 风格间切换，无权重变化 |
+| 操作 | Web 按钮 | 效果 |
+|------|---------|------|
+| 有价值 | "Valuable" | Episodic 记录 positive → 相关实体亲和度提升 |
+| 中立 | "Neutral" | Episodic 记录 neutral → 无权重变化 |
+| 收藏 | "Save" | Episodic 记录 save → 相关实体亲和度 +0.15 |
+| 忽略 | "Dismiss" | Episodic 记录 negative → 相关实体亲和度 -0.1，从列表移除 |
+| 切换理由 | 点击理由区域 | 在 personal/expert 风格间切换，无权重变化 |
 
-**原因标签的设计扩展**：当前实现提供了 save/dismiss 二级反馈。根据竞品调研，扩展为"不感兴趣时展开原因选择"（已会 / 不关心子方向 / 来源差 / 暂时不看）对算法决策的价值是纯评分的 10 倍——每种原因映射到不同的权重调整策略（已会不调权重、子方向降权保留父主题、来源差降来源评分、暂时不看记录情境不调权重）。这一扩展已在 shared types 中定义（`DismissReason` 枚举），TUI 交互层计划在后续版本实现。
+**原因标签（已实现）**：忽略操作展开为四种细粒度原因选择：
+- (a) **已会**（already_know）— 不调权重，标记为已知，降低同主题新颖内容优先级
+- (b) **不关心子方向**（not_interested）— 降子方向权重，保留父主题兴趣
+- (c) **来源差**（bad_source）— 直接降低该来源的质量评分（qualityScore）
+- (d) **暂时不看**（temp_skip）— 记录情境，不持久影响权重，临时降低
 
 ### 4.5 为什么推荐理由比纯评分价值高 10 倍
 
@@ -290,6 +361,43 @@ evidence: {
 4. **FAccT 2022 "Why Am I Not Seeing It?"**：用户最需要在意外时获得反事实解释，偏好按需提供
 
 OpenClaude 的原因标签设计将二元反馈扩展为四维反馈，每种维度对应不同的算法调整策略，使得单次反馈的信息量从 1 bit 提升到约 2.5 bit（4 种原因 × 3 种操作 = 12 种状态）。
+
+### 4.6 三种算法模式（v1.1 新增）
+
+v1.1 引入了三种推荐算法模式，让用户不仅调参数，还能选择根本不同的推荐策略：
+
+**Adjust 模式（调整算法，默认）**：
+- 记忆驱动：保留所有个性化能力——实体亲和度、来源权重、质量评分、反馈学习
+- 新鲜度窗口：默认 72 小时，窗口外的内容需达到高分阈值（0.62）才保留
+- 旧文保留上限：每轮最多保留 5 条高质量旧文
+- 关键词增强：用户可设置关注关键词，匹配的内容获得额外 0.12 boost
+
+**Define 模式（定义算法）**：
+- 关键词驱动：用户通过 OPENCLAUDE.md 或算法面板显式指定关注关键词和排除关键词
+- 内容必须在标题/摘要/正文中匹配关注关键词才能进入推荐（硬过滤）
+- 排除关键词命中的内容直接排除
+- 适合冷启动场景：新用户无历史行为时，通过关键词建立初始推荐
+
+**Off 模式（禁用算法）**：
+- 纯时间倒序：完全关闭个性化和语义重排
+- 仅按发布时间（publishedAt）降序展示新鲜内容
+- 仍然应用去重和来源启停过滤
+- 适合"只看最新内容"的用例
+
+**技术实现**：`AlgorithmPreferences` 类型定义了完整配置：
+
+```typescript
+interface AlgorithmPreferences {
+  mode: 'adjust' | 'define' | 'off';
+  freshnessWindowHours: number;   // 默认 72
+  staleScoreThreshold: number;    // 默认 0.62
+  maxStalePerRun: number;         // 默认 5
+  focusKeywords: string[];        // Define 模式关注关键词
+  excludeKeywords: string[];      // Define 模式排除关键词
+}
+```
+
+`MemoryManager.collectRecommendationInputs()` 方法根据 `mode` 分支执行不同的评分和过滤逻辑。Web UI 的 `AlgorithmControlPanel` 组件提供三向切换、参数输入和关键词文本区域。
 
 ---
 
@@ -347,11 +455,51 @@ plugins/<name>/
 
 `AIHOTClient`（`@openclaude/pipeline` 的 source adapter）封装了完整的 API 调用逻辑，`mapAIHOTItems()` 将 AIHOT 的数据格式转换为 OpenClaude 的 `ContentItem` 标准格式。Pipeline Engine 的 `runFromAIHOT()` 方法提供一键拉取+处理+推荐的端到端流程。
 
+**v1.1 增强**：
+- **全量分页同步**：`fetchItemsPaginated()` 支持基于 `nextCursor` 的分页获取全部条目，可配置 `pageSize` 和 `maxPages`
+- **渠道自动发现**：`discoverChannelsFromItems()` 从 AIHOT 返回内容中按 `source` 字段聚合，生成 `AIHOTChannel` 对象并注册为独立的 `ContentSource` 条目，支持单渠道启停、质量评分和用户权重调参
+- **日报接口**：`fetchDaily()` / `fetchDailyByDate()` / `fetchDailies()` 获取 AIHOT 的每日精选推荐和归档
+- **规则式实体抽取**：`mapAIHOTItem()` 内置 `KNOWN_ENTITIES` 表（19 个正则模式），从标题和摘要中提取 OpenAI、Anthropic、Claude、MCP、DeepSeek 等关键实体
+
+### 5.5 Agentic Control（v1.1 新增）
+
+v1.1 引入了 Agentic Control 机制，借鉴 Claude Code 的可控工作流设计：
+
+**OPENCLAUDE.md 偏好文件**：
+- 项目根目录的 Markdown 文件，用户声明阅读偏好
+- 三个 Section（支持中英文标题）："我关注" / "我不想看" / "推荐规则"
+- 后端通过 `parsePreferenceSections()` 解析，提取 `focusKeywords`、`excludeKeywords` 和 `recommendationNotes`
+- Pipeline 运行时自动合并偏好到 AlgorithmPreferences
+- API：`GET /api/preferences/profile`（获取解析结果）、`POST /api/preferences/reload`（重读文件）
+
+**Slash 命令系统**：
+- Web 全局命令栏，8 个命令：
+
+| 命令 | 功能 |
+|------|------|
+| `/help` | 显示可用命令列表 |
+| `/adjust` | 切换到 Adjust 模式 |
+| `/define [keywords]` | 切换到 Define 模式并设置关注关键词 |
+| `/exclude [keywords]` | 添加排除关键词 |
+| `/off` | 切换到 Off 模式（关闭算法） |
+| `/run [mode]` | 运行 Pipeline（selected/all/search/daily） |
+| `/plan [mode]` | 生成干运行计划（不执行） |
+| `/prefs` | 显示当前 OPENCLAUDE.md 偏好解析结果 |
+
+- `command-parser.ts` 解析命令输入为类型化的 `ParsedSlashCommand` 联合类型
+- 命令结果以 Toast 通知反馈给用户
+
+**Plan-then-Recommend 工作流**：
+- `POST /api/pipeline/plan` 生成 `PipelineRunPlan`（不抓取外部内容）
+- 计划包含：执行步骤列表（steps[]）、过滤规则（filters[]）、风险提示（risks[]）
+- 用户审核计划后，可点击"按计划运行"执行
+- 与 Claude Code 的设计对应：OPENCLAUDE.md ↔ CLAUDE.md、Slash 命令 ↔ 命令面板、Plan-then-execute ↔ 任务规划
+
 ---
 
 ## 第六章：增量式内容处理流水线
 
-### 6.1 七阶段设计
+### 6.1 十阶段设计
 
 Pipeline Engine（`@openclaude/pipeline`）采用多阶段串联架构，每阶段有明确的输入/输出契约和独立的统计信息：
 
@@ -368,16 +516,22 @@ Stage 2: dedup_url — URL 精确去重 (标准化后 Set 查重)
 Stage 3: dedup_simhash — SimHash 近似去重 (指纹碰撞检测)
   │
   ▼
-Stage 4: summarize — 摘要生成 (首版：截取；规划：LLM 生成)
+Stage 4: dedup_embedding — 向量语义去重 (cosine similarity >= 阈值)
   │
   ▼
-Stage 5: extract_entities — 实体抽取 (使用预抽取实体)
+Stage 5: summarize — 摘要生成 (截取或 LLM 生成)
   │
   ▼
-Stage 6: match_memory — 记忆匹配 (内容纳入记忆系统 + Topic 发现)
+Stage 6: extract_entities — 实体抽取 (使用预抽取实体)
   │
   ▼
-Stage 7: generate_recommendation — 推荐生成 (三层记忆融合评分 + 双风格理由)
+Stage 7: match_memory — 记忆匹配 (内容纳入记忆系统 + Topic 发现 + 洞察生成)
+  │
+  ▼
+Stage 8: generate_recommendation — 推荐生成 (三层记忆融合评分 + 双风格理由 + 算法模式)
+  │
+  ▼
+Stage 9: push — 推送 (预留推送通道)
 ```
 
 每个阶段通过 `StageProcessor` 类型统一抽象：
@@ -394,9 +548,11 @@ type StageProcessor = (items: ContentItem[], context: PipelineContext) => Promis
 |------|------|----------|----------|
 | **Level 1** | URL 精确匹配 | 完全相同的 URL（标准化后） | `stageDedupUrl()` |
 | **Level 2** | SimHash 近似匹配 | 高度相似的内容（改标题/换源） | `stageDedupSimhash()` |
-| **Level 3** | 语义 Embedding 匹配 | 语义相同但表述不同的内容 | Deduplicator 插件（规划中） |
+| **Level 3** | 语义 Embedding 匹配 | 语义相同但表述不同的内容 | Pipeline Engine `stageDedupEmbedding()` (已实现) |
 
 **URL 标准化**策略：去除 fragment（`#` 后内容）、去除尾部斜杠、保留 query 参数。去重缓存（`seenUrls` / `seenSimhashes`）跨 Pipeline 运行持久化，确保增量拉取时不会重复推荐已处理过的内容。
+
+**Embedding 语义去重实现**（v1.1）：`stageDedupEmbedding()` 阶段使用内存 cosine similarity 计算，配置 `embeddingThreshold`（默认 0.85）。无嵌入向量的内容直接通过；有向量的内容逐条与已保留内容比较，超过阈值视为语义重复。当嵌入数量少于 2 时自动跳过。
 
 ### 6.3 Pipeline 全景可视化
 
@@ -421,6 +577,34 @@ generate recommendation: 12
 - `stages`：每阶段的 `StageResult` 数组
 - `triggeredAt` / `completedAt`：运行时间
 
+### 6.4 渠道来源管理与定时同步（v1.1 新增）
+
+**AIHOT 全量同步**：
+- `AIHOTClient.fetchItemsPaginated()` 支持基于游标的分页获取全部条目
+- `discoverChannelsFromItems()` 从返回内容中按 `source` 字段聚合，自动发现内容渠道
+- 每个渠道注册为独立的 `ContentSource` 条目，写入 SQLite `content_source` 表
+- Pipeline 的 `mergeSourcePreferences()` 将渠道与用户已有来源偏好合并
+
+**来源管理**：
+- 每个来源支持 `enabled`（布尔值，包含/排除）
+- `qualityScore`（0-1，来源内容质量评级，默认 0.8）
+- `userWeight`（0.1-2.0，用户定义的来源重要性乘数，默认 1.0）
+- 来源评分参与推荐分数计算：`score * (0.7 + qualityScore * 0.3) * userWeight`
+- Web UI 的 `SourceManager` 组件提供搜索、过滤、启停开关和质量/权重滑块
+
+**12 小时定时同步**：
+- `startScheduledAIHOTSync()` 使用可配置间隔的 `setInterval()` 运行 Pipeline
+- 每次运行加载来源偏好和算法偏好，执行完整 Pipeline，持久化结果
+- 支持启动时立即运行（`runOnStart`），防并发运行保护（`isRunning` 标志）
+- 定时器调用 `.unref()` 不阻塞进程退出
+
+**72 小时时效窗口**：
+- `freshnessWindowHours: 72` 默认值，超出窗口的内容默认被过滤
+- Adjust/Define 模式：超过窗口的内容需达到 `staleScoreThreshold`（默认 0.62）才保留
+- 保留数量受 `maxStalePerRun`（默认 5）限制
+- Off 模式：直接排除所有超出窗口的内容
+- `publishedAt` 缺失或非法的内容视为旧内容
+
 ---
 
 ## 第七章：实现
@@ -441,32 +625,31 @@ generate recommendation: 12
 
 ### 7.2 代码统计
 
-| 模块 | 语言 | 文件数 | 代码行数 | 说明 |
-|------|------|--------|----------|------|
-| `packages/core/` | TypeScript | 8 | ~650 | Agent Loop, Tool Router, Session, LLM 封装, AIHOT Client |
-| `packages/memory/` | TypeScript | 5 | ~620 | Episodic + Semantic + Generative + Manager |
-| `packages/pipeline/` | TypeScript | 2 | ~335 | Pipeline Engine 七阶段编排 |
-| `packages/mcp-bus/` | TypeScript | 3 | ~120 | MCP stdio 客户端管理 |
-| `packages/storage/` | TypeScript | 3 | ~200 | SQLite 持久化层 |
-| `packages/cli/` | TypeScript | 7 | ~530 | Ink TUI 三页交互 (Feed + Memory + Control) |
-| `shared/types/` | TypeScript | 7 | ~420 | 全局接口契约 |
-| `plugins/rss-source/` | Python | 5 | ~150 | RSS 解析 MCP Server |
-| `plugins/web-scraper/` | Python | 4 | ~120 | 网页抓取 MCP Server |
-| `plugins/summarizer/` | Python | 4 | ~130 | 摘要生成 MCP Server |
-| `plugins/deduplicator/` | Python | 4 | ~140 | 去重引擎 MCP Server |
-| `plugins/push-notifier/` | TypeScript | 3 | ~80 | 推送通知 MCP Server |
-| **合计** | — | ~55 | **~3,395** | 不含 node_modules、dist、测试 |
+| 模块 | 语言 | 代码行数 | 说明 |
+|------|------|----------|------|
+| `packages/core/` | TypeScript | ~950 | Agent Loop, Tool Router, Session, LLM 封装, Config |
+| `packages/memory/` | TypeScript | ~1,900 | Episodic + Semantic + Generative + Manager (含 LLM 集成) |
+| `packages/pipeline/` | TypeScript | ~1,200 | 十阶段 Pipeline Engine + AIHOT Adapter + Mapper |
+| `packages/storage/` | TypeScript | ~1,480 | SQLite 持久化层 (11 张表) |
+| `packages/mcp-bus/` | TypeScript | ~560 | MCP stdio 客户端管理 |
+| `packages/cli/` | TypeScript | ~1,280 | Ink TUI 三页交互 (Feed + Memory + Control) |
+| `packages/web/src/` | TypeScript/TSX | ~4,740 | React 前端 (19 组件, 3 页面, i18n 224 键) |
+| `packages/web/server/` | TypeScript | ~1,660 | Hono REST API (8 路由模块) + Scheduler |
+| `shared/types/` | TypeScript | ~810 | 全局接口契约 (9 个类型文件) |
+| Python plugins | Python | ~630 | 5 个 MCP Server 插件 |
+| **合计 (生产代码)** | — | **~15,200** | 不含 node_modules、dist |
 
-含测试文件与配置：**~6,600 行**（TypeScript ~6,000 行，Python ~600 行）。
+含测试文件与配置：**~15,400 行**（17 个测试文件，66 项测试）。
 
 ### 7.3 测试覆盖
 
-项目包含 **26 项单元测试**，覆盖核心路径：
+项目包含 **66 项单元测试**（17 个测试文件），覆盖核心路径：
 
-- **Memory 模块**：Episodic Memory 的写入/查询/亲和度计算、Semantic Memory 的实体 CRUD/关系建立/向量搜索、Generative Memory 的推荐理由生成、MemoryManager 的跨层交互
-- **Pipeline 模块**：七阶段串联执行、去重逻辑、统计收集
-- **Storage 模块**：SQLite CRUD 操作
+- **Memory 模块**：Episodic Memory 的写入/查询/亲和度计算、Semantic Memory 的实体 CRUD/关系建立/向量搜索、Generative Memory 的推荐理由生成、MemoryManager 的跨层交互、算法模式（adjust/define/off）、时效窗口、旧文阈值
+- **Pipeline 模块**：十阶段串联执行、AIHOT Client 分页/渠道发现/全量同步、去重逻辑（URL/SimHash/Embedding）、统计收集
+- **Storage 模块**：SQLite CRUD 操作（11 张表）
 - **MCP Bus 模块**：stdio 客户端连接
+- **Web 模块**：i18n 类型安全与翻译完整性、Slash 命令解析（8 个命令）、View Models、算法路由、行为路由、Pipeline 路由、偏好路由、定时调度
 - **CLI 模块**：TUI 集成测试
 - **插件**：pytest 测试各插件的解析/处理逻辑
 
@@ -496,16 +679,20 @@ for (let round = 0; round < maxToolRounds; round++) {
 
 ## 第八章：未来展望
 
-### 8.1 LLM 深度集成
+### 8.1 LLM 深度集成——已完成，持续优化
 
-当前 Generative Memory 的推荐理由生成采用规则+模板方式。计划集成 Kimi API（月之暗面）或 DeepSeek API 的 chat completion 接口，实现真正的 LLM 驱动的推荐理由生成和主题综合分析。这将使推荐理由从"模板拼接"升级为"自然语言推理"，显著提升理由质量和用户感知。
+v1.1 已集成 OpenAI 兼容 LLM API（DeepSeek/GLM/OpenAI），Generative Memory 的推荐理由、主题洞察和兴趣预测均支持 LLM 驱动生成。后续优化方向：
+- **提示词工程**：调优推荐理由生成提示词，提升理由的个性化和准确性
+- **多轮生成**：支持多轮对话式偏好细化，让用户通过自然语言表达偏好
+- **LLM 实体抽取**：替代当前的规则式实体抽取，提升实体识别准确度
+- **LLM 摘要生成**：在 Pipeline 摘要阶段接入 LLM，替代当前截取方式
 
-### 8.2 向量搜索
+### 8.2 向量搜索——Embedding 去重已完成，持续增强
 
-通过 sqlite-vss 扩展为 SQLite 添加向量索引能力，实现：
-- 内容语义去重（三级去重的第三级）
-- 实体语义搜索（替代当前的精确子串匹配）
-- 基于向量的兴趣画像表示（用户兴趣的 centroid 向量，用于更精准的推荐匹配）
+v1.1 已通过内存 cosine similarity 实现三级去重的第三级。后续增强方向：
+- **sqlite-vss 原生向量索引**：替代内存计算，支持 O(log n) 语义搜索
+- **实体语义搜索**：基于向量的实体匹配，替代当前的精确子串匹配
+- **兴趣画像向量化**：用户兴趣的 centroid 向量表示，用于更精准的推荐匹配
 
 ### 8.3 移动客户端
 
@@ -524,6 +711,20 @@ for (let round = 0; round < maxToolRounds; round++) {
 - 日程管理（Episodic 记录日程习惯、Semantic 建立人-事-地关系、Generative 预测日程偏好）
 - 学习助手（Episodic 记录学习行为、Semantic 建立知识图谱、Generative 发现知识缺口）
 - 代码助手（Episodic 记录编码习惯、Semantic 建立代码知识图谱、Generative 推荐最佳实践）
+
+### 8.6 Agentic Control v2
+
+v1.1 的 Agentic Control（OPENCLAUDE.md + Slash 命令 + Plan-then-recommend）为基础，后续方向：
+- 对话式 Agent 界面：通过自然语言与 Agent 交互，替代当前命令式控制
+- 自然语言偏好编辑：用户用自然语言描述偏好，Agent 解析并更新算法配置
+- 多轮偏好细化：Agent 主动询问澄清用户意图，而非等待被动命令
+
+### 8.7 Web UI 增强
+
+- PWA 支持：离线访问推荐内容
+- 响应式移动布局：适配手机浏览器
+- 更多可视化：推荐效果对比图、兴趣演化时间线
+- 键盘快捷键：Web 版支持与 TUI 一致的键盘操作
 
 ---
 
@@ -561,4 +762,4 @@ for (let round = 0; round < maxToolRounds; round++) {
 
 ---
 
-*本技术报告书为智能体开发大赛参赛材料，基于 OpenClaude v0.1.0 代码库撰写。PPT 和技术报告之后的功能差异记录见 [docs/work-progress.md](work-progress.md)。*
+*本技术报告书为智能体开发大赛参赛材料，基于 OpenClaude v1.1 代码库撰写。PPT 和技术报告之后的功能差异记录见 [docs/work-progress.md](work-progress.md)。*

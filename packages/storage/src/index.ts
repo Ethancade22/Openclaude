@@ -13,14 +13,18 @@
  */
 
 import type {
+  BrowserReadingEvent,
   ContentItem,
   ContentSource,
   EpisodicEntry,
+  LLMUsageRecord,
   SemanticEntity,
   SemanticRelation,
   TopicCluster,
   GenerativeInsight,
   Recommendation,
+  UserArticleMemory,
+  UserArticleSaveRequest,
   UserFeedback,
   PipelineStats,
 } from '@openclaude/shared';
@@ -42,10 +46,12 @@ export interface IStorage {
   saveContent(item: ContentItem): Promise<void>;
   saveContents(items: ContentItem[]): Promise<void>;
   getContent(id: string): Promise<ContentItem | undefined>;
+  getContentByUrl(url: string): Promise<ContentItem | undefined>;
   getContents(ids: string[]): Promise<ContentItem[]>;
   getContentsBySource(sourceId: string, limit?: number): Promise<ContentItem[]>;
   markAsRead(id: string): Promise<void>;
   getContentCount(): Promise<number>;
+  getExistingUrls(urls: string[]): Promise<Set<string>>;
 
   // ===== Content Source =====
 
@@ -101,6 +107,26 @@ export interface IStorage {
   saveRecommendation(rec: Recommendation): Promise<void>;
   getRecommendations(limit?: number): Promise<Recommendation[]>;
   markRecommendationFeedback(id: string, feedback: UserFeedback): Promise<void>;
+
+  // ===== Browser Events =====
+
+  saveBrowserEvents(events: BrowserReadingEvent[]): Promise<void>;
+  listBrowserEvents(limit?: number): Promise<BrowserReadingEvent[]>;
+
+  // ===== User Article Memory =====
+
+  upsertUserArticle(article: UserArticleSaveRequest): Promise<UserArticleMemory>;
+  listUserArticles(filter?: {
+    savedOnly?: boolean;
+    category?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<UserArticleMemory[]>;
+
+  // ===== LLM Usage =====
+
+  saveLLMUsage(record: LLMUsageRecord): Promise<void>;
+  listLLMUsage(limit?: number): Promise<LLMUsageRecord[]>;
 
   // ===== Pipeline Stats =====
 
@@ -264,6 +290,67 @@ CREATE TABLE IF NOT EXISTS user_feedback (
   comment TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 浏览器阅读行为事件表：只保存元数据，不保存正文
+CREATE TABLE IF NOT EXISTS browser_event (
+  id TEXT PRIMARY KEY,
+  visit_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  url TEXT NOT NULL,
+  title TEXT,
+  domain TEXT NOT NULL,
+  entered_at TEXT NOT NULL,
+  left_at TEXT,
+  active_time_ms INTEGER NOT NULL DEFAULT 0,
+  visible_time_ms INTEGER NOT NULL DEFAULT 0,
+  max_scroll_depth REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'browser_extension',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_browser_event_visit ON browser_event(visit_id);
+CREATE INDEX IF NOT EXISTS idx_browser_event_domain ON browser_event(domain);
+
+-- 用户文章记忆库：只保存文章元数据与行为聚合，不保存外部正文
+CREATE TABLE IF NOT EXISTS user_articles (
+  url TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  source_id TEXT,
+  source_name TEXT,
+  summary TEXT,
+  topics_json TEXT DEFAULT '[]',
+  entities_json TEXT DEFAULT '[]',
+  first_seen_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  visit_count INTEGER NOT NULL DEFAULT 0,
+  active_time_ms INTEGER NOT NULL DEFAULT 0,
+  visible_time_ms INTEGER NOT NULL DEFAULT 0,
+  max_scroll_depth REAL NOT NULL DEFAULT 0,
+  content_id TEXT,
+  saved_at TEXT,
+  saved_category TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_articles_saved ON user_articles(saved_at);
+CREATE INDEX IF NOT EXISTS idx_user_articles_domain ON user_articles(domain);
+CREATE INDEX IF NOT EXISTS idx_user_articles_last_seen ON user_articles(last_seen_at);
+
+-- LLM 调用用量表：用于追踪 token 与缓存命中
+CREATE TABLE IF NOT EXISTS llm_usage (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  completion_tokens INTEGER NOT NULL DEFAULT 0,
+  total_tokens INTEGER NOT NULL DEFAULT 0,
+  cached_prompt_tokens INTEGER NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_llm_usage_created ON llm_usage(created_at);
 
 -- Pipeline 统计表
 CREATE TABLE IF NOT EXISTS pipeline_stats (

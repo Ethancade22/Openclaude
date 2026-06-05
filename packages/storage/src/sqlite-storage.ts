@@ -1,14 +1,18 @@
 import Database from 'better-sqlite3';
 import type {
+  BrowserReadingEvent,
   ContentItem,
   ContentSource,
   EpisodicEntry,
   GenerativeInsight,
+  LLMUsageRecord,
   PipelineStats,
   Recommendation,
   SemanticEntity,
   SemanticRelation,
   TopicCluster,
+  UserArticleMemory,
+  UserArticleSaveRequest,
   UserFeedback,
 } from '@openclaude/shared';
 import type { IStorage } from './index.js';
@@ -104,6 +108,7 @@ type InsightRow = {
   related_content_ids_json: string | null;
   confidence: number;
   generated_at: string;
+  confidence_meta_json: string | null;
 };
 
 type RecommendationRow = {
@@ -126,6 +131,55 @@ type PipelineStatsRow = {
   stages_json: string | null;
   total_input: number;
   total_output: number;
+};
+
+type BrowserEventRow = {
+  id: string;
+  visit_id: string;
+  event_type: BrowserReadingEvent['eventType'];
+  url: string;
+  title: string | null;
+  domain: string;
+  entered_at: string;
+  left_at: string | null;
+  active_time_ms: number;
+  visible_time_ms: number;
+  max_scroll_depth: number;
+  source: BrowserReadingEvent['source'];
+  created_at: string;
+};
+
+type LLMUsageRow = {
+  id: string;
+  purpose: LLMUsageRecord['purpose'];
+  provider: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cached_prompt_tokens: number;
+  duration_ms: number;
+  created_at: string;
+};
+
+type UserArticleRow = {
+  url: string;
+  title: string;
+  domain: string;
+  source_id: string | null;
+  source_name: string | null;
+  summary: string | null;
+  topics_json: string | null;
+  entities_json: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  visit_count: number;
+  active_time_ms: number;
+  visible_time_ms: number;
+  max_scroll_depth: number;
+  content_id: string | null;
+  saved_at: string | null;
+  saved_category: string | null;
 };
 
 function toJson(value: unknown): string {
@@ -174,6 +228,7 @@ export class SqliteStorage implements IStorage {
     this.ensureColumn('episodic_entry', 'device', 'TEXT');
     this.ensureColumn('semantic_entity', 'embedding_json', 'TEXT');
     this.ensureColumn('topic', 'centroid_json', 'TEXT');
+    this.ensureColumn('generative_insight', 'confidence_meta_json', 'TEXT DEFAULT NULL');
   }
 
   close(): void {
@@ -231,6 +286,11 @@ export class SqliteStorage implements IStorage {
     return row ? mapContent(row) : undefined;
   }
 
+  async getContentByUrl(url: string): Promise<ContentItem | undefined> {
+    const row = this.db.prepare('SELECT * FROM content WHERE url = ?').get(url) as ContentRow | undefined;
+    return row ? mapContent(row) : undefined;
+  }
+
   async getContents(ids: string[]): Promise<ContentItem[]> {
     if (ids.length === 0) return [];
     const rows = this.db.prepare(
@@ -253,6 +313,14 @@ export class SqliteStorage implements IStorage {
 
   async getContentCount(): Promise<number> {
     return this.count('content');
+  }
+
+  async getExistingUrls(urls: string[]): Promise<Set<string>> {
+    if (urls.length === 0) return new Set();
+    const rows = this.db.prepare(
+      `SELECT url FROM content WHERE url IN (${placeholders(urls)})`,
+    ).all(...urls) as { url: string }[];
+    return new Set(rows.map((r) => normalizeUrl(r.url)));
   }
 
   async saveContentSource(source: ContentSource): Promise<void> {
@@ -532,8 +600,8 @@ export class SqliteStorage implements IStorage {
     this.db.prepare(`
       INSERT INTO generative_insight (
         id, type, title, content, related_entity_ids_json,
-        related_content_ids_json, confidence, generated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        related_content_ids_json, confidence, generated_at, confidence_meta_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         type = excluded.type,
         title = excluded.title,
@@ -541,7 +609,8 @@ export class SqliteStorage implements IStorage {
         related_entity_ids_json = excluded.related_entity_ids_json,
         related_content_ids_json = excluded.related_content_ids_json,
         confidence = excluded.confidence,
-        generated_at = excluded.generated_at
+        generated_at = excluded.generated_at,
+        confidence_meta_json = excluded.confidence_meta_json
     `).run(
       insight.id,
       insight.type,
@@ -551,6 +620,7 @@ export class SqliteStorage implements IStorage {
       toJson(insight.relatedContentIds),
       insight.confidence,
       insight.generatedAt,
+      insight.confidenceMeta ? JSON.stringify(insight.confidenceMeta) : null,
     );
   }
 
@@ -635,6 +705,248 @@ export class SqliteStorage implements IStorage {
     });
   }
 
+  async saveBrowserEvents(events: BrowserReadingEvent[]): Promise<void> {
+    if (events.length === 0) return;
+    await this.transaction(async () => {
+      const stmt = this.db.prepare(`
+        INSERT INTO browser_event (
+          id, visit_id, event_type, url, title, domain, entered_at, left_at,
+          active_time_ms, visible_time_ms, max_scroll_depth, source, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          event_type = excluded.event_type,
+          title = excluded.title,
+          left_at = excluded.left_at,
+          active_time_ms = excluded.active_time_ms,
+          visible_time_ms = excluded.visible_time_ms,
+          max_scroll_depth = excluded.max_scroll_depth,
+          created_at = excluded.created_at
+      `);
+      const articleStmt = this.db.prepare(`
+        INSERT INTO user_articles (
+          url, title, domain, first_seen_at, last_seen_at, visit_count,
+          active_time_ms, visible_time_ms, max_scroll_depth
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(url) DO UPDATE SET
+          title = CASE
+            WHEN excluded.title != '' THEN excluded.title
+            ELSE user_articles.title
+          END,
+          domain = excluded.domain,
+          last_seen_at = excluded.last_seen_at,
+          max_scroll_depth = MAX(user_articles.max_scroll_depth, excluded.max_scroll_depth)
+      `);
+      for (const event of events) {
+        const createdAt = event.createdAt ?? new Date().toISOString();
+        stmt.run(
+          event.id ?? `${event.visitId}:${event.eventType}:${createdAt}`,
+          event.visitId,
+          event.eventType,
+          event.url,
+          event.title ?? null,
+          event.domain,
+          event.enteredAt,
+          event.leftAt ?? null,
+          Math.max(0, Math.floor(event.activeTimeMs)),
+          Math.max(0, Math.floor(event.visibleTimeMs)),
+          clamp01(event.maxScrollDepth),
+          event.source,
+          createdAt,
+        );
+        articleStmt.run(
+          event.url,
+          event.title ?? event.domain,
+          event.domain,
+          event.enteredAt,
+          event.createdAt ?? event.enteredAt,
+          event.eventType === 'enter' ? 1 : 0,
+          Math.max(0, Math.floor(event.activeTimeMs)),
+          Math.max(0, Math.floor(event.visibleTimeMs)),
+          clamp01(event.maxScrollDepth),
+        );
+      }
+    });
+  }
+
+  async listBrowserEvents(limit = 100): Promise<BrowserReadingEvent[]> {
+    const rows = this.db.prepare(
+      'SELECT * FROM browser_event ORDER BY created_at DESC LIMIT ?',
+    ).all(limit) as BrowserEventRow[];
+    return rows.map(mapBrowserEvent);
+  }
+
+  async upsertUserArticle(article: UserArticleSaveRequest): Promise<UserArticleMemory> {
+    const normalized = normalizeUserArticle(article);
+    const now = new Date().toISOString();
+    const savedAt = article.saved === false ? null : article.saved ? now : undefined;
+    const savedCategory = article.saved === false ? null : article.savedCategory?.trim() || undefined;
+    const visitCount = article.saved === undefined ? 1 : 0;
+
+    this.db.prepare(`
+      INSERT INTO user_articles (
+        url, title, domain, source_id, source_name, summary, topics_json,
+        entities_json, first_seen_at, last_seen_at, visit_count,
+        active_time_ms, visible_time_ms, max_scroll_depth, content_id,
+        saved_at, saved_category
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(url) DO UPDATE SET
+        title = excluded.title,
+        domain = excluded.domain,
+        source_id = COALESCE(excluded.source_id, user_articles.source_id),
+        source_name = COALESCE(excluded.source_name, user_articles.source_name),
+        summary = COALESCE(excluded.summary, user_articles.summary),
+        topics_json = CASE WHEN excluded.topics_json != '[]' THEN excluded.topics_json ELSE user_articles.topics_json END,
+        entities_json = CASE WHEN excluded.entities_json != '[]' THEN excluded.entities_json ELSE user_articles.entities_json END,
+        last_seen_at = excluded.last_seen_at,
+        visit_count = user_articles.visit_count + excluded.visit_count,
+        content_id = COALESCE(excluded.content_id, user_articles.content_id),
+        saved_at = CASE
+          WHEN ? = 1 THEN excluded.saved_at
+          WHEN ? = 1 THEN NULL
+          ELSE user_articles.saved_at
+        END,
+        saved_category = CASE
+          WHEN ? = 1 THEN COALESCE(excluded.saved_category, '收藏')
+          WHEN ? = 1 THEN NULL
+          ELSE user_articles.saved_category
+        END
+    `).run(
+      normalized.url,
+      normalized.title,
+      normalized.domain,
+      normalized.sourceId ?? null,
+      normalized.sourceName ?? null,
+      normalized.summary ?? null,
+      toJson(normalized.topics),
+      toJson(normalized.entities),
+      now,
+      now,
+      visitCount,
+      0,
+      0,
+      0,
+      normalized.contentId ?? null,
+      savedAt ?? null,
+      savedCategory ?? null,
+      article.saved === true ? 1 : 0,
+      article.saved === false ? 1 : 0,
+      article.saved === true ? 1 : 0,
+      article.saved === false ? 1 : 0,
+    );
+
+    const row = this.db.prepare('SELECT * FROM user_articles WHERE url = ?').get(normalized.url) as UserArticleRow;
+    return mapUserArticle(row);
+  }
+
+  async listUserArticles(filter: {
+    savedOnly?: boolean;
+    category?: string;
+    q?: string;
+    limit?: number;
+  } = {}): Promise<UserArticleMemory[]> {
+    const rows = this.db.prepare(`
+      WITH visit_metrics AS (
+        SELECT
+          url,
+          visit_id,
+          MAX(active_time_ms) AS active_time_ms,
+          MAX(visible_time_ms) AS visible_time_ms,
+          MAX(max_scroll_depth) AS max_scroll_depth
+        FROM browser_event
+        GROUP BY url, visit_id
+      ),
+      browser_totals AS (
+        SELECT
+          url,
+          COUNT(*) AS visit_count,
+          SUM(active_time_ms) AS active_time_ms,
+          SUM(visible_time_ms) AS visible_time_ms,
+          MAX(max_scroll_depth) AS max_scroll_depth
+        FROM visit_metrics
+        GROUP BY url
+      )
+      SELECT
+        ua.url,
+        ua.title,
+        ua.domain,
+        ua.source_id,
+        ua.source_name,
+        ua.summary,
+        ua.topics_json,
+        ua.entities_json,
+        ua.first_seen_at,
+        ua.last_seen_at,
+        MAX(ua.visit_count, COALESCE(bt.visit_count, 0)) AS visit_count,
+        MAX(ua.active_time_ms, COALESCE(bt.active_time_ms, 0)) AS active_time_ms,
+        MAX(ua.visible_time_ms, COALESCE(bt.visible_time_ms, 0)) AS visible_time_ms,
+        MAX(ua.max_scroll_depth, COALESCE(bt.max_scroll_depth, 0)) AS max_scroll_depth,
+        ua.content_id,
+        ua.saved_at,
+        ua.saved_category
+      FROM user_articles ua
+      LEFT JOIN browser_totals bt ON bt.url = ua.url
+      ORDER BY
+        CASE WHEN ua.saved_at IS NULL THEN 1 ELSE 0 END,
+        ua.last_seen_at DESC
+      LIMIT ?
+    `).all(filter.limit ?? 100) as UserArticleRow[];
+
+    let articles = rows.map(mapUserArticle);
+    if (filter.savedOnly) {
+      articles = articles.filter((article) => Boolean(article.savedAt));
+    }
+    if (filter.category) {
+      articles = articles.filter((article) => article.savedCategory === filter.category);
+    }
+    if (filter.q) {
+      const query = filter.q.trim().toLowerCase();
+      articles = articles.filter((article) => [
+        article.title,
+        article.domain,
+        article.sourceName ?? '',
+        article.summary ?? '',
+        ...article.topics,
+        ...article.entities,
+      ].some((value) => value.toLowerCase().includes(query)));
+    }
+    return articles;
+  }
+
+  async saveLLMUsage(record: LLMUsageRecord): Promise<void> {
+    const createdAt = record.createdAt ?? new Date().toISOString();
+    this.db.prepare(`
+      INSERT INTO llm_usage (
+        id, purpose, provider, model, prompt_tokens, completion_tokens,
+        total_tokens, cached_prompt_tokens, duration_ms, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        prompt_tokens = excluded.prompt_tokens,
+        completion_tokens = excluded.completion_tokens,
+        total_tokens = excluded.total_tokens,
+        cached_prompt_tokens = excluded.cached_prompt_tokens,
+        duration_ms = excluded.duration_ms,
+        created_at = excluded.created_at
+    `).run(
+      record.id ?? `${record.purpose}:${record.model}:${createdAt}`,
+      record.purpose,
+      record.provider,
+      record.model,
+      Math.max(0, Math.floor(record.promptTokens)),
+      Math.max(0, Math.floor(record.completionTokens)),
+      Math.max(0, Math.floor(record.totalTokens)),
+      Math.max(0, Math.floor(record.cachedPromptTokens)),
+      Math.max(0, Math.floor(record.durationMs)),
+      createdAt,
+    );
+  }
+
+  async listLLMUsage(limit = 100): Promise<LLMUsageRecord[]> {
+    const rows = this.db.prepare(
+      'SELECT * FROM llm_usage ORDER BY created_at DESC LIMIT ?',
+    ).all(limit) as LLMUsageRow[];
+    return rows.map(mapLLMUsage);
+  }
+
   async savePipelineStats(stats: PipelineStats): Promise<void> {
     this.db.prepare(`
       INSERT INTO pipeline_stats (
@@ -710,6 +1022,9 @@ export class SqliteStorage implements IStorage {
       DELETE FROM content;
       DELETE FROM pipeline_stats;
       DELETE FROM config;
+      DELETE FROM browser_event;
+      DELETE FROM user_articles;
+      DELETE FROM llm_usage;
     `);
   }
 
@@ -829,6 +1144,9 @@ function mapInsight(row: InsightRow): GenerativeInsight {
     relatedContentIds: parseJson(row.related_content_ids_json, []),
     confidence: row.confidence,
     generatedAt: row.generated_at,
+    confidenceMeta: row.confidence_meta_json
+      ? parseJson<import('@openclaude/shared').ConfidenceMeta | undefined>(row.confidence_meta_json, undefined)
+      : undefined,
   };
 }
 
@@ -860,4 +1178,106 @@ function mapPipelineStats(row: PipelineStatsRow): PipelineStats {
     totalInput: row.total_input,
     totalOutput: row.total_output,
   };
+}
+
+function mapBrowserEvent(row: BrowserEventRow): BrowserReadingEvent {
+  return {
+    id: row.id,
+    visitId: row.visit_id,
+    eventType: row.event_type,
+    url: row.url,
+    title: row.title ?? undefined,
+    domain: row.domain,
+    enteredAt: row.entered_at,
+    leftAt: row.left_at ?? undefined,
+    activeTimeMs: row.active_time_ms,
+    visibleTimeMs: row.visible_time_ms,
+    maxScrollDepth: row.max_scroll_depth,
+    source: row.source,
+    createdAt: row.created_at,
+  };
+}
+
+function mapLLMUsage(row: LLMUsageRow): LLMUsageRecord {
+  return {
+    id: row.id,
+    purpose: row.purpose,
+    provider: row.provider,
+    model: row.model,
+    promptTokens: row.prompt_tokens,
+    completionTokens: row.completion_tokens,
+    totalTokens: row.total_tokens,
+    cachedPromptTokens: row.cached_prompt_tokens,
+    durationMs: row.duration_ms,
+    createdAt: row.created_at,
+  };
+}
+
+function mapUserArticle(row: UserArticleRow): UserArticleMemory {
+  return {
+    url: row.url,
+    title: row.title,
+    domain: row.domain,
+    sourceId: row.source_id ?? undefined,
+    sourceName: row.source_name ?? undefined,
+    summary: row.summary ?? undefined,
+    topics: parseJson(row.topics_json, []),
+    entities: parseJson(row.entities_json, []),
+    firstSeenAt: row.first_seen_at,
+    lastSeenAt: row.last_seen_at,
+    visitCount: row.visit_count,
+    activeTimeMs: row.active_time_ms,
+    visibleTimeMs: row.visible_time_ms,
+    maxScrollDepth: row.max_scroll_depth,
+    contentId: row.content_id ?? undefined,
+    savedAt: row.saved_at ?? undefined,
+    savedCategory: row.saved_category ?? undefined,
+  };
+}
+
+function normalizeUserArticle(article: UserArticleSaveRequest): Required<Pick<UserArticleSaveRequest, 'url' | 'title' | 'domain' | 'topics' | 'entities'>> & UserArticleSaveRequest {
+  let parsed: URL;
+  try {
+    parsed = new URL(article.url);
+  } catch {
+    throw new Error('Invalid article URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Unsupported article URL protocol');
+  }
+
+  return {
+    ...article,
+    url: parsed.href,
+    title: article.title?.trim() || parsed.hostname,
+    domain: article.domain?.trim() || parsed.hostname,
+    topics: uniqueStrings(article.topics ?? []).slice(0, 12),
+    entities: uniqueStrings(article.entities ?? []).slice(0, 16),
+  };
+}
+
+function uniqueStrings(items: string[]): string[] {
+  const seen = new Set<string>();
+  const output: string[] = [];
+  for (const item of items) {
+    const value = item.trim();
+    if (!value || seen.has(value.toLowerCase())) continue;
+    seen.add(value.toLowerCase());
+    output.push(value);
+  }
+  return output;
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+}
+
+function normalizeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.hash = '';
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return url;
+  }
 }

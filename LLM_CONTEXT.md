@@ -250,3 +250,15 @@ OpenClaude is a local-first personal content agent. Web is the primary interface
 
 Keep changes small, preserve REST routes, keep AIHOT/source adapters in pipeline, keep core product-agnostic, and run the fastest relevant pnpm checks after changes.
 ```
+
+## 13. Git and PR Workflow
+
+OpenClaude uses GitHub Flow and Conventional Commits.
+
+- Start every repo task with `git status -sb`; inspect the diff before staging.
+- If currently on `main`, create a short type-prefixed branch such as `feat/web-light-theme`, `fix/storage-path-resolution`, or `docs/git-workflow-guide`.
+- Use commit messages in the form `type(scope): short summary`, for example `feat(web): add light theme toggle`, `fix(storage): resolve database path`, or `docs(git): add workflow guide`.
+- Prefer branch + PR over direct pushes to `main`, unless the user explicitly asks to push to `main`.
+- In mixed worktrees, stage only target files. Do not use blind `git add -A` unless the full worktree is confirmed in scope.
+- Never commit `.env`, API keys, tokens, `*.db-wal`, `*.db-shm`, local SQLite runtime state, logs, or unrelated generated files.
+- PRs should include Summary, Why, Validation, and Risks / Rollback. Use `.github/pull_request_template.md` when available.

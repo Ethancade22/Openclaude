@@ -145,3 +145,35 @@ Demo 叙事：
 - `pnpm build`、`pnpm --filter @openclaude/web build`、`pnpm --filter @openclaude/web build:server` 通过。
 - 浏览器验收通过：命令栏在 Feed / Memory / Control 都显示；`/define Claude MCP Agent` 切换 define 并显示关键词输入；`/off` 隐藏关键词输入并禁用旧文阈值/上限；`/plan selected` 只生成计划且不改变 pipeline stats；`/prefs` 显示项目根 `OPENCLAUDE.md` 解析结果。
 - 验收后算法设置已恢复默认 `adjust`。
+
+---
+
+## v1.1 文档同步：技术报告 + PPT + 大纲全面更新
+
+时间：2026-06-03
+
+变化：
+
+- 技术报告 `docs/technical-report.md` 从 v1.0 升级到 v1.1：
+  - 更新头部日期、版本号、摘要统计数据。
+  - 新增 4 个章节：2.5 Web 前端架构、4.6 三种算法模式、5.5 Agentic Control、6.4 渠道来源管理与定时同步。
+  - 更新 11 个现有章节：目录树、SQLite 表、Generative Memory (LLM 集成)、证据链、反馈闭环、Pipeline 阶段、三级去重、AIHOT API、代码统计、测试覆盖、未来展望。
+  - 全部统计数据统一：~13,200 行生产代码 / ~15,400 行含测试 / 66 项测试 (17 文件) / 10 Pipeline 阶段 / 19 组件 / 224 i18n key。
+- PPT 大纲 `docs/ppt-outline.md` 从 27 张重写为 31 张：
+  - 4 张新幻灯片：Web 前端、三种算法模式、Agentic Control、渠道来源管理。
+  - 14 张现有幻灯片更新：统计数据、阶段数、反馈机制、架构图、竞品对比。
+- PPT 二进制文件 `openclaude-ppt-v1.1.pptx` 33 张幻灯片：
+  - 使用 python-pptx 更新 29 张现有幻灯片文本内容。
+  - 追加 4 张新幻灯片（Web 前端、算法模式、Agentic Control、来源管理），需在 PowerPoint 中手动调整顺序。
+  - 备份原文件为 `openclaude-ppt-v1.0-backup.pptx`。
+
+影响：
+
+- 技术报告、PPT 大纲、PPT 二进制文件三者数据一致，答辩准备就绪。
+- 新功能（三种算法、Agentic Control、Web 前端、渠道管理）在全部文档中体现。
+
+验证：
+
+- `pnpm test` 通过 66 项测试。
+- PPT 内容验证：关键统计数据、新增功能描述已写入对应幻灯片。
+- 技术报告与 PPT 交叉验证：行数/测试数/阶段数/组件数一致。

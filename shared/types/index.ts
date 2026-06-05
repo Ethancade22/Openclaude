@@ -6,3 +6,6 @@ export * from './mcp.js';
 export * from './pipeline.js';
 export * from './preferences.js';
 export * from './agent.js';
+export * from './browser.js';
+export * from './usage.js';
+export * from './user-memory.js';

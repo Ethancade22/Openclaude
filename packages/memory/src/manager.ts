@@ -5,6 +5,7 @@
 import { DEFAULT_ALGORITHM_PREFERENCES } from '@openclaude/shared';
 import type {
   AlgorithmPreferences,
+  ConfidenceMeta,
   EpisodicEntry,
   SemanticEntity,
   GenerativeInsight,
@@ -22,7 +23,7 @@ import type { IStorage } from '@openclaude/storage';
 import { EpisodicMemory, deriveContext } from './episodic.js';
 import { SemanticMemory } from './semantic.js';
 import { GenerativeMemory } from './generative.js';
-import type { GenerativeConfig } from './generative.js';
+import type { GenerativeConfig, ConfidenceEvaluationParams } from './generative.js';
 import { randomUUID } from 'node:crypto';
 
 export class MemoryManager {
@@ -34,8 +35,15 @@ export class MemoryManager {
   constructor(generativeConfig?: Partial<GenerativeConfig>, storage?: IStorage) {
     this.episodic = new EpisodicMemory();
     this.semantic = new SemanticMemory();
-    this.generative = new GenerativeMemory(generativeConfig);
     this.storage = storage;
+    this.generative = new GenerativeMemory({
+      ...generativeConfig,
+      onUsage: storage
+        ? (record) => {
+            void storage.saveLLMUsage(record).catch(() => {});
+          }
+        : generativeConfig?.onUsage,
+    });
   }
 
   /** 从 SQLite 加载已有数据到内存 */
@@ -127,6 +135,7 @@ export class MemoryManager {
     annotation?: string;
     triggerSource?: EpisodicEntry['triggerSource'];
     sourceTrace?: EpisodicEntry['sourceTrace'];
+    engagement?: { readDurationSec?: number; scrollDepth?: number };
   }): MemoryWriteResult {
     const sideEffects: string[] = [];
     const ctx = params.context ?? deriveContext();
@@ -148,7 +157,7 @@ export class MemoryManager {
       sideEffects.push('semantic:entities_imported');
     }
 
-    const affinityDelta = this.actionToAffinityDelta(params.action);
+    const affinityDelta = this.actionToAffinityDelta(params.action, params.engagement);
     const updatedEntities: SemanticEntity[] = [];
     if (params.content.entities) {
       for (const extracted of params.content.entities) {
@@ -165,6 +174,26 @@ export class MemoryManager {
     this.persistAction(entry, updatedEntities).catch(() => {});
 
     return { count: 1, sideEffects, entry };
+  }
+
+  /** 浏览深度信号 → 实体亲和度（不写情节记忆，轻量级） */
+  recordEngagement(params: {
+    content: ContentItem;
+    readDurationSec?: number;
+    scrollDepth?: number;
+  }): void {
+    const delta = this.engagementToAffinityDelta(
+      params.readDurationSec,
+      params.scrollDepth,
+    );
+    if (delta <= 0 || !params.content.entities) return;
+    for (const extracted of params.content.entities) {
+      const entity = this.semantic.getEntityByName(extracted.name);
+      if (entity) {
+        this.semantic.updateAffinity(entity.id, delta);
+        this.storage?.updateEntityAffinity(entity.id, entity.userAffinity).catch(() => {});
+      }
+    }
   }
 
   /** 处理新内容 — 提取实体 + 建立关系 */
@@ -395,18 +424,22 @@ export class MemoryManager {
           .map((id: string) => this.semantic.getEntity(id))
           .filter((e: SemanticEntity | undefined): e is SemanticEntity => e !== undefined);
 
-        newInsights.push(this.generative.generateThemeInsight({
+        const insight = this.generative.generateThemeInsight({
           topic,
           relatedContents: [],
           relatedEntities: entities,
-        }));
+        });
+        this.applyConfidenceEvaluationSync(insight);
+        newInsights.push(insight);
       }
     }
 
     const risingTopics = topics.filter((t: TopicCluster) => t.trend === 'rising');
     const decliningTopics = topics.filter((t: TopicCluster) => t.trend === 'declining');
     if (risingTopics.length > 0 || decliningTopics.length > 0) {
-      newInsights.push(this.generative.generateInterestPrediction({ risingTopics, decliningTopics }));
+      const insight = this.generative.generateInterestPrediction({ risingTopics, decliningTopics });
+      this.applyConfidenceEvaluationSync(insight);
+      newInsights.push(insight);
     }
 
     return newInsights;
@@ -422,21 +455,67 @@ export class MemoryManager {
           .map((id: string) => this.semantic.getEntity(id))
           .filter((e: SemanticEntity | undefined): e is SemanticEntity => e !== undefined);
 
-        newInsights.push(await this.generative.generateThemeInsightAsync({
+        const insight = await this.generative.generateThemeInsightAsync({
           topic,
           relatedContents: [],
           relatedEntities: entities,
-        }));
+        });
+        await this.applyConfidenceEvaluationAsync(insight);
+        newInsights.push(insight);
       }
     }
 
     const risingTopics = topics.filter((t: TopicCluster) => t.trend === 'rising');
     const decliningTopics = topics.filter((t: TopicCluster) => t.trend === 'declining');
     if (risingTopics.length > 0 || decliningTopics.length > 0) {
-      newInsights.push(await this.generative.generateInterestPredictionAsync({ risingTopics, decliningTopics }));
+      const insight = await this.generative.generateInterestPredictionAsync({ risingTopics, decliningTopics });
+      await this.applyConfidenceEvaluationAsync(insight);
+      newInsights.push(insight);
     }
 
     return newInsights;
+  }
+
+  /** 收集置信度评估所需的信号 */
+  private gatherConfidenceSignals(insight: GenerativeInsight): ConfidenceEvaluationParams {
+    const entities: SemanticEntity[] = insight.relatedEntityIds
+      .map((id) => this.semantic.getEntity(id))
+      .filter((e): e is SemanticEntity => e !== undefined);
+
+    const relatedTopics = this.findRelatedTopics(entities);
+
+    const episodicEntries: EpisodicEntry[] = insight.relatedContentIds
+      .flatMap((id) => this.episodic.getByContentId(id));
+
+    const contentAffinities = new Map<string, number>();
+    for (const id of insight.relatedContentIds) {
+      const affinity = this.episodic.getContentAffinity(id);
+      if (affinity > 0) contentAffinities.set(id, affinity);
+    }
+
+    const entitySet = new Set(insight.relatedEntityIds);
+    const relationCount = insight.relatedEntityIds
+      .reduce((count, entityId) => count + this.semantic.getRelations(entityId)
+        .filter((r) => entitySet.has(r.fromEntityId) && entitySet.has(r.toEntityId))
+        .length, 0);
+
+    return { insight, entities, topics: relatedTopics, episodicEntries, contentAffinities, relationCount };
+  }
+
+  private applyConfidenceEvaluationSync(insight: GenerativeInsight): void {
+    const params = this.gatherConfidenceSignals(insight);
+    const { confidence, signals } = this.generative.evaluateInsightConfidenceSync(params);
+    const baseConfidence = insight.confidence;
+    insight.confidence = confidence;
+    insight.confidenceMeta = { signals, llmCalibrated: false, baseConfidence };
+  }
+
+  private async applyConfidenceEvaluationAsync(insight: GenerativeInsight): Promise<void> {
+    const params = this.gatherConfidenceSignals(insight);
+    const { confidence, signals } = await this.generative.evaluateInsightConfidence(params);
+    const baseConfidence = insight.confidence;
+    insight.confidence = confidence;
+    insight.confidenceMeta = { signals, llmCalibrated: true, baseConfidence };
   }
 
   /** 自动发现 Topic — 从实体中按类型分组创建 TopicCluster */
@@ -575,15 +654,32 @@ export class MemoryManager {
     };
   }
 
-  private actionToAffinityDelta(action: UserAction): number {
-    switch (action) {
-      case 'save': case 'share': return 0.15;
-      case 'read': return 0.1;
-      case 'annotate': return 0.08;
-      case 'view': case 'click': return 0.02;
-      case 'dismiss': case 'skip': return -0.1;
-      default: return 0;
-    }
+  private actionToAffinityDelta(
+    action: UserAction,
+    engagement?: { readDurationSec?: number; scrollDepth?: number },
+  ): number {
+    const base = ACTION_BASE_DELTA[action] ?? 0;
+    if (!engagement) return base;
+    // Sigmoid 映射：30 秒以下几乎无加成，60 秒以上逐渐达到 +0.1
+    const durationBoost = engagement.readDurationSec
+      ? Math.min(0.1, 0.1 / (1 + Math.exp(-0.08 * (engagement.readDurationSec - 30))))
+      : 0;
+    // 滚动深度加成：滚到底 +0.05
+    const scrollBoost = engagement.scrollDepth
+      ? Math.min(0.05, engagement.scrollDepth * 0.05)
+      : 0;
+    return base + durationBoost + scrollBoost;
+  }
+
+  /** 纯 engagement → 亲和度增量（无 action base） */
+  private engagementToAffinityDelta(readDurationSec?: number, scrollDepth?: number): number {
+    const durationBoost = readDurationSec
+      ? Math.min(0.12, 0.12 / (1 + Math.exp(-0.06 * (readDurationSec - 20))))
+      : 0;
+    const scrollBoost = scrollDepth
+      ? Math.min(0.06, scrollDepth * 0.06)
+      : 0;
+    return durationBoost + scrollBoost;
   }
 
   private findRelatedTopics(entities: SemanticEntity[]): TopicCluster[] {
@@ -620,6 +716,12 @@ function normalizeAlgorithmPreferences(preferences?: AlgorithmPreferences): Algo
     )),
     focusKeywords: normalizeKeywords(preferences?.focusKeywords),
     excludeKeywords: normalizeKeywords(preferences?.excludeKeywords),
+    explorationRatio: clampNumber(
+      preferences?.explorationRatio,
+      DEFAULT_ALGORITHM_PREFERENCES.explorationRatio,
+      0,
+      1,
+    ),
   };
 }
 
@@ -687,3 +789,14 @@ function applySourcePreference(score: number, sourcePreference?: SourcePreferenc
   const qualityMultiplier = 0.7 + sourcePreference.qualityScore * 0.3;
   return Math.max(0, Math.min(1, score * qualityMultiplier * sourcePreference.userWeight));
 }
+
+const ACTION_BASE_DELTA: Record<UserAction, number> = {
+  save: 0.15,
+  share: 0.15,
+  read: 0.1,
+  annotate: 0.08,
+  view: 0.02,
+  click: 0.02,
+  dismiss: -0.1,
+  skip: -0.1,
+};

@@ -69,6 +69,8 @@ export interface AlgorithmPreferences {
   focusKeywords: string[];
   /** define 模式排除关键词 */
   excludeKeywords: string[];
+  /** 探索比例 0-1，0=纯贴合，1=纯探索，控制 explore 视图中新内容的权重 */
+  explorationRatio: number;
 }
 
 export const DEFAULT_ALGORITHM_PREFERENCES: AlgorithmPreferences = {
@@ -78,6 +80,7 @@ export const DEFAULT_ALGORITHM_PREFERENCES: AlgorithmPreferences = {
   maxStalePerRun: 5,
   focusKeywords: [],
   excludeKeywords: [],
+  explorationRatio: 0.3,
 };
 
 /** 流水线配置 */

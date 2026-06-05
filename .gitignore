@@ -5,6 +5,9 @@ dist/
 .env.local
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
+tmp-*.log
 __pycache__/
 *.pyc
 .pytest_cache/
