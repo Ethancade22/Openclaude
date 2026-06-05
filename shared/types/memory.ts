@@ -160,6 +160,32 @@ export type ReasonStyle =
   | 'personal'     // 个人相关性："因为你关注了 Rust"
   | 'expert';      // 专家判断："这篇重要因为..."
 
+/** 置信度评估信号 */
+export interface ConfidenceSignals {
+  /** 实体亲和度：relatedEntityIds 的 userAffinity 均值 (0-1) */
+  entityAffinity: number;
+  /** 主题强度：关联 topic 的 userInterest 均值 + 趋势加成 (0-1) */
+  topicStrength: number;
+  /** 行为证据：关联内容上的 save/read 动作计数归一化 (0-1) */
+  episodicEvidence: number;
+  /** 内容亲和度：getContentAffinity() 均值 (0-1) */
+  contentAffinity: number;
+  /** 关系密度：关联实体间的 SemanticRelation 计数归一化 (0-1) */
+  relationDensity: number;
+  /** 信号广度：上述 5 项中非零项占比 (0-1) */
+  signalBreadth: number;
+}
+
+/** 置信度评估元数据 */
+export interface ConfidenceMeta {
+  /** 各维度信号分数 */
+  signals: ConfidenceSignals;
+  /** 是否经过 LLM 校准 */
+  llmCalibrated: boolean;
+  /** 校准前的确定性基础置信度 */
+  baseConfidence: number;
+}
+
 /** 生成式洞察 */
 export interface GenerativeInsight {
   /** 唯一 ID */
@@ -178,6 +204,8 @@ export interface GenerativeInsight {
   confidence: number;
   /** 生成时间 (ISO 8601) */
   generatedAt: string;
+  /** 置信度评估元数据（评估运行后填充） */
+  confidenceMeta?: ConfidenceMeta;
 }
 
 /** 推荐条目 — 包含双风格 Why This */

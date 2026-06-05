@@ -130,7 +130,7 @@ const DEFAULT_CONFIG: AIHOTClientConfig = {
   baseUrl: 'https://aihot.virxact.com',
   userAgent:
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  timeout: 10000,
+  timeout: 30000,
 };
 
 export class AIHOTClient {
@@ -195,25 +195,36 @@ export class AIHOTClient {
     let nextCursor: string | null = null;
 
     while (maxPages === undefined || pagesFetched < maxPages) {
-      const page = await this.fetchItemsPage({
-        mode: params.mode,
-        category: params.category,
-        since: params.since,
-        q: params.q,
-        take: pageSize,
-        cursor,
-      });
+      try {
+        const page = await this.fetchItemsPage({
+          mode: params.mode,
+          category: params.category,
+          since: params.since,
+          q: params.q,
+          take: pageSize,
+          cursor,
+        });
 
-      items.push(...page.items);
-      pagesFetched += 1;
-      hasNext = page.hasNext;
-      nextCursor = page.nextCursor;
+        items.push(...page.items);
+        pagesFetched += 1;
+        hasNext = page.hasNext;
+        nextCursor = page.nextCursor;
 
-      if (!page.hasNext || !page.nextCursor) break;
-      cursor = page.nextCursor;
+        if (!page.hasNext || !page.nextCursor) break;
+        cursor = page.nextCursor;
+
+        // Delay between pages to avoid rate limiting (600 req/min)
+        if (pagesFetched % 5 === 0) {
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      } catch (err) {
+        console.error(`[AIHOT] Page fetch failed at page ${pagesFetched + 1}:`, err instanceof Error ? err.message : err);
+        if (items.length > 0) break; // Return what we have so far
+        throw err; // No items yet, propagate the error
+      }
     }
 
-    const truncated = Boolean(hasNext && nextCursor && maxPages !== undefined && pagesFetched >= maxPages);
+    const truncated = Boolean(hasNext && nextCursor && (maxPages === undefined || pagesFetched >= maxPages));
     return {
       count: items.length,
       hasNext: truncated,

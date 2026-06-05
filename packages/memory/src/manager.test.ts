@@ -59,6 +59,7 @@ describe('MemoryManager algorithm preferences', () => {
         maxStalePerRun: 5,
         focusKeywords: [],
         excludeKeywords: [],
+        explorationRatio: 0.3,
       },
     });
 
@@ -88,6 +89,7 @@ describe('MemoryManager algorithm preferences', () => {
         maxStalePerRun: 5,
         focusKeywords: [],
         excludeKeywords: [],
+        explorationRatio: 0.3,
       },
     });
 
@@ -123,6 +125,7 @@ describe('MemoryManager algorithm preferences', () => {
         maxStalePerRun: 5,
         focusKeywords: ['Claude', 'MCP'],
         excludeKeywords: ['funding'],
+        explorationRatio: 0.3,
       },
     });
 
@@ -158,6 +161,7 @@ describe('MemoryManager algorithm preferences', () => {
         maxStalePerRun: 5,
         focusKeywords: ['Claude', 'MCP'],
         excludeKeywords: ['招聘'],
+        explorationRatio: 0.3,
       },
     });
 
@@ -193,6 +197,7 @@ describe('MemoryManager algorithm preferences', () => {
         maxStalePerRun: 5,
         focusKeywords: [],
         excludeKeywords: [],
+        explorationRatio: 0.3,
       },
     });
 
